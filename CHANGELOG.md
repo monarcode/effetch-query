@@ -2,12 +2,75 @@
 
 All notable changes to `@monarcode/effetch-query`, newest first.
 
-## Unreleased
+## 0.1.0
+
+The first stable release. From here, an update within 0.1.x doesn't break
+code written for 0.1.0, apart from the one exception
+[Versioning](https://effetch-query.monarcode.dev/docs/installation#versioning)
+lists, which follows Effect's unstable `effect/reactivity`. It needs
+`@monarcode/effetch` 0.1.0 or later in 0.1. The changes since
+0.1.0-rc.6:
+
+### Added
+
+- `useMutation(mutation, { onSuccess, onFailure, onSettled })`: callbacks
+  for every run a component starts, as TanStack Query's
+  `useMutation({ onSuccess, onError, onSettled })`. They're called after
+  the mutation's own callbacks and before `run`'s, with the latest
+  render's props and state. Unlike `run`'s, `reset` and a newer run don't
+  drop them; unmounting does, and so does an interrupted run, as with
+  `concurrent: false`. Their type is `UseMutationOptions`. See
+  [Add callbacks for every run](https://effetch-query.monarcode.dev/docs/mutations/run#add-callbacks-for-every-run).
 
 ### Changed
 
 - The documentation site moved to https://effetch-query.monarcode.dev.
   The old address, https://effetch-query.pages.dev, still serves it.
+- `./effetch` needs `@monarcode/effetch` 0.1.0 or later in 0.1 (it was
+  0.1.0-rc.4). Its queries now send their errors to the browser with
+  Effetch's own `Fetch.errorCodec`, so they go in the same JSON form as
+  Effetch's, and an `HttpError`'s `body` is decoded again from the
+  response text with the endpoint's error schema.
+- CI now runs the installed package on Node.js 20 and 22, Bun 1 and Deno
+  2, and compiles it with TypeScript 5.7 (the oldest supported) and 7
+  (`scripts/compat.sh`).
+
+### Documentation
+
+- Effetch Query has a versioning policy, on the
+  [Installation](https://effetch-query.monarcode.dev/docs/installation#versioning)
+  page and in the README. An update within 0.1 doesn't break code written
+  for 0.1.0: the API, the error `_tag`s, and the TypeScript versions and
+  runtimes it supports stay as they are, and breaking changes wait for
+  0.2.0. The exception follows Effect, which marks `effect/reactivity`
+  unstable: when it changes, a 0.1.x update can raise the oldest `effect`
+  and `@effect/atom-react` it needs, and the types from those modules
+  change with them. The release-candidate notes are gone.
+- The docs name TypeScript 5.7 as the oldest supported version.
+- The API reference shows each function's and value's signature under
+  its heading, one declaration per overload.
+- Links to Effetch's docs point to https://effetch.monarcode.dev.
+
+### Fixed
+
+- Entity sync no longer lets two queries that read others through
+  `ctx.result` refetch each other without end. When each made its own
+  copy of a record that differed on every fetch (a `seenAt` field), each
+  one's sync wrote the query the other reads, which refetched it. Now a
+  fetch's sync doesn't write a query whose refetch would start one of the
+  fetches that led to it, so such a query keeps its older copy until it
+  fetches again.
+- Entity sync now updates every copy of a record a value holds twice,
+  such as a row that moved from one page of an infinite query to the next
+  between fetches: the older copy takes the newer one. Before, it stayed
+  as it was read.
+- A client made with a `runtime` or a shared `memoMap`, and never
+  disposed, is now freed. Before, it left its own layers in the shared
+  memo map, so it stayed in memory for as long as the runtime did: a
+  client made for each server render, where nothing disposes it (Next.js),
+  grew memory with every request. Now it's freed once its queries'
+  `gcTime` passes, as a client made with a `layer` is. Clients still share
+  the runtime's services and its `Reactivity`.
 
 ## 0.1.0-rc.6
 

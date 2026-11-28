@@ -38,11 +38,6 @@ It's the companion to [Effetch](https://github.com/monarcode/effetch), the
 typed HTTP client for Effect: Effetch makes the call, Effetch Query caches
 it. It works with any Effect too.
 
-> **Release candidate.** The API is frozen for `0.1.0`: the
-> `0.1.0-rc.N` releases fix bugs and only ever add to it. Each needs the
-> matching Effetch release candidate, so upgrade the two together. See the
-> [release notes](./CHANGELOG.md).
-
 ## Documentation
 
 The guides and the API reference are at
@@ -65,9 +60,15 @@ pnpm add @effect/atom-react react
 ```
 
 Effetch Query needs `effect` 4.1 or later. With Effetch, it needs Effetch
-`0.1.0-rc.4` or later in 0.1. It runs in browsers, React Native (Hermes),
-Node 20+, Bun and Deno. See [Installation](https://effetch-query.monarcode.dev/docs/installation) for
+0.1.0 or later in 0.1. It runs in browsers, React Native (Hermes), Node
+20+, Bun and Deno, and its types need TypeScript 5.7 or later. See
+[Installation](https://effetch-query.monarcode.dev/docs/installation) for
 the entry points.
+
+An update within 0.1 doesn't break code written for 0.1.0; breaking
+changes wait for 0.2.0.
+[Versioning](https://effetch-query.monarcode.dev/docs/installation#versioning)
+lists the one exception, which follows Effect.
 
 ## Quick start
 

@@ -102,6 +102,80 @@ jobs:
          - name: Build and test
            run: pnpm run typecheck && pnpm run check:docs && pnpm test && pnpm run build && pnpm run smoke
 
+   # The installed package against the TypeScript versions and runtimes the
+   # docs name, beyond the `check` job's TypeScript 6 and Node.js 24. Each
+   # reuses the smoke test's tarball and consumer programs
+   # (scripts/compat.sh).
+   compatibility:
+      name: ${{ matrix.name }}
+      if: github.event_name != 'schedule'
+      runs-on: ubuntu-latest
+      timeout-minutes: 10
+      strategy:
+         fail-fast: false
+         matrix:
+            include:
+               - name: typescript 5.7 (oldest supported)
+                 mode: typescript
+                 target: "5.7"
+               - name: typescript 7
+                 mode: typescript
+                 target: "7"
+               - name: node.js 20
+                 mode: runtime
+                 target: node
+                 node: 20
+               - name: node.js 22
+                 mode: runtime
+                 target: node
+                 node: 22
+               - name: bun
+                 mode: runtime
+                 target: bun
+               - name: deno
+                 mode: runtime
+                 target: deno
+      steps:
+         - name: Check out repository
+           uses: actions/checkout@v7
+
+         - name: Set up pnpm
+           uses: pnpm/action-setup@v6
+
+         - name: Set up Node.js
+           uses: actions/setup-node@v7
+           with:
+              node-version-file: .nvmrc
+              cache: pnpm
+
+         - name: Install dependencies
+           run: pnpm install --frozen-lockfile
+
+         # Builds, packs and writes the consumer programs the check reuses.
+         - name: Smoke test
+           run: pnpm run smoke
+
+         - name: Set up Node.js ${{ matrix.node }}
+           if: matrix.node
+           uses: actions/setup-node@v7
+           with:
+              node-version: ${{ matrix.node }}
+
+         - name: Set up Bun
+           if: matrix.target == 'bun'
+           uses: oven-sh/setup-bun@v2
+           with:
+              bun-version: 1.x
+
+         - name: Set up Deno
+           if: matrix.target == 'deno'
+           uses: denoland/setup-deno@v2
+           with:
+              deno-version: 2.x
+
+         - name: Check ${{ matrix.mode }} ${{ matrix.target }}
+           run: bash scripts/compat.sh ${{ matrix.mode }} ${{ matrix.target }}
+
    site:
       name: build docs site
       if: github.event_name != 'schedule'

@@ -753,6 +753,8 @@ export const makeQuery = <A, E>(definition: {
 						const { syncFetched } = get.once(ConfigAtom);
 						return Effect.withFiber((fiber) => {
 							started(state, fiber);
+							const causes = state.syncCauses.get(query);
+							state.syncCauses.delete(query);
 							const withLive =
 								live === undefined
 									? fetch
@@ -764,6 +766,7 @@ export const makeQuery = <A, E>(definition: {
 											syncFetched(run.registry, query, value, {
 												reads,
 												generation,
+												causes,
 											}),
 										),
 								(exit) => settled(run, fiber, generation, exit),

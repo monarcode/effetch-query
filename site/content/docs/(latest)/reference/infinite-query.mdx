@@ -21,17 +21,39 @@ Guide: [Infinite queries](/docs/queries/infinite).
 
 ### InfiniteQuery.make [#make]
 
+```ts signature
+declare function make<A, E, P>(
+  options: MakeOptions<A, E, P>,
+): InfiniteQuery<A, E, P>;
+```
+
 Defines an [`InfiniteQuery`](#infinitequery) with no arguments. Nothing is fetched until it's used; then its first page, from `initialPageParam`.
 
 ### InfiniteQuery.family [#family]
+
+```ts signature
+declare function family<Args, A, E, P>(
+  options: FamilyOptions<Args, A, E, P>,
+): Family<Args, A, E, P>;
+```
 
 Defines a [`Family`](#family-type): one [`InfiniteQuery`](#infinitequery) per argument, each with its own pages.
 
 ### InfiniteQuery.isInfiniteQuery [#isinfinitequery]
 
+```ts signature
+declare function isInfiniteQuery(
+  value: unknown,
+): value is InfiniteQuery<unknown, unknown, unknown>;
+```
+
 Checks whether a value is an [`InfiniteQuery`](#infinitequery), as opposed to a plain query or another atom.
 
 ### InfiniteQuery.TypeId [#typeid]
+
+```ts signature
+declare const TypeId: "~@monarcode/effetch-query/InfiniteQuery";
+```
 
 The property that marks an [`InfiniteQuery`](#infinitequery), so it can be told apart from other queries.
 
@@ -98,6 +120,12 @@ Guide: [Load more](/docs/queries/infinite#load-more).
 
 ### InfiniteQuery.fetchNextPage [#fetchnextpage]
 
+```ts signature
+declare function fetchNextPage<A, E, P>(
+  query: InfiniteQuery<A, E, P>,
+): Effect.Effect<InfiniteData<A, P>, E, QueryClient.QueryClient>;
+```
+
 Fetches the page after the last one and appends it, dropping the first page past `maxPages`. Returns the new [`InfiniteData`](#infinitedata), and fails with the query's error if the page fails (the loaded pages stay).
 
 - With no next page (`nextPageParam` gives `undefined` or `null`), it returns the data as it is, without fetching.
@@ -106,6 +134,12 @@ Fetches the page after the last one and appends it, dropping the first page past
 - A write made while the page loads stays: the page is added to the data shown when it lands.
 
 ### InfiniteQuery.fetchPreviousPage [#fetchpreviouspage]
+
+```ts signature
+declare function fetchPreviousPage<A, E, P>(
+  query: InfiniteQuery<A, E, P>,
+): Effect.Effect<InfiniteData<A, P>, E, QueryClient.QueryClient>;
+```
 
 Fetches the page before the first one and prepends it, dropping the last page past `maxPages`. Behaves as [`fetchNextPage`](#fetchnextpage) does, in the other direction; without `previousPageParam` there's never a previous page.
 

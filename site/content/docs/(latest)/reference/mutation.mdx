@@ -21,13 +21,29 @@ Guide: [Define a mutation](/docs/mutations).
 
 ### Mutation.make [#make]
 
+```ts signature
+declare function make<Variables = void, A = never, E = never>(
+  options: MakeOptions<Variables, A, E>,
+): Mutation<Variables, A, E>;
+```
+
 Defines a mutation. Nothing runs until it's used, with [`run`](#run) or `useMutation`. Its types come from `run`: annotate `run`'s parameter to type the variables. Explicit type arguments must give all three, since the value and error types left out are `never`.
 
 ### Mutation.isMutation [#ismutation]
 
+```ts signature
+declare function isMutation(
+  value: unknown,
+): value is Mutation<never, unknown, unknown>;
+```
+
 Checks whether a value is a [`Mutation`](#mutation). A mutation's variables can't be known from the value, so it narrows to `Mutation<never, unknown, unknown>`, which every mutation is.
 
 ### Mutation.TypeId [#typeid]
+
+```ts signature
+declare const TypeId: "~@monarcode/effetch-query/Mutation";
+```
 
 The property that marks a [`Mutation`](#mutation).
 
@@ -71,5 +87,15 @@ An interrupted run (with `concurrent: false`, replaced by a newer one; or its cl
 Guide: [Run a mutation](/docs/mutations/run).
 
 ### Mutation.run [#run]
+
+```ts signature
+declare function run<A, E>(
+  mutation: Mutation<void, A, E>,
+): Effect.Effect<A, E, QueryClient.Requirements>;
+declare function run<Variables, A, E>(
+  mutation: Mutation<Variables, A, E>,
+  variables: Variables,
+): Effect.Effect<A, E, QueryClient.Requirements>;
+```
 
 Runs a mutation from Effect code, with the steps [`MakeOptions`](#makeoptions) lists, and succeeds or fails as its `run` did. A mutation whose `run` takes no variables runs without them. Each call is a run of its own: `concurrent` applies to one use's runs, such as a component's `useMutation`, so calls never interrupt each other. It dies with a `Query.KeyHoldsTargetError` before it starts if a key in `invalidates` holds a query, a family or a group.

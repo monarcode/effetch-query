@@ -1434,6 +1434,55 @@ export interface UseMutationRunOptions<Variables, A, E> {
 }
 
 /**
+ * Callbacks for every run of one {@link useMutation}, its second argument:
+ * TanStack's `useMutation({ onSuccess, onError, onSettled })`. They're
+ * called after the mutation's own callbacks, `invalidates` and the client's
+ * hooks, and before the callbacks given to `run`
+ * ({@link UseMutationRunOptions}). Each render's are the ones called, so
+ * they can use the component's latest state.
+ *
+ * They're called for every run the component started, even after `reset`
+ * or a newer run, while it's mounted with this mutation: a run that settles
+ * after it unmounts, or passes another mutation, doesn't call them. Nor
+ * does a run that was interrupted, as `concurrent: false` interrupts the
+ * run before, or that never started, as with `concurrent: "drop"`. A
+ * callback that throws is logged with `console.error`; the ones after it
+ * still run.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ *
+ * import { Mutation } from "@monarcode/effetch-query";
+ * import { useMutation } from "@monarcode/effetch-query/react";
+ *
+ * const saveNote = Mutation.make({
+ *   run: (text: string) => Effect.succeed({ id: 1, text }),
+ * });
+ *
+ * export const useSaveNote = (toast: (message: string) => void) =>
+ *   useMutation(saveNote, {
+ *     onSuccess: () => toast("Saved"),
+ *     onFailure: () => toast("Couldn't save the note"),
+ *   });
+ * ```
+ *
+ * @since 0.1.0
+ */
+export interface UseMutationOptions<Variables, A, E> {
+	/** Called with the value when a run succeeds. */
+	readonly onSuccess?: ((value: A, variables: Variables) => void) | undefined;
+	/** Called with the cause when a run fails or dies. */
+	readonly onFailure?:
+		| ((cause: Cause.Cause<E>, variables: Variables) => void)
+		| undefined;
+	/** Called with the run's `Exit` after `onSuccess` or `onFailure`. */
+	readonly onSettled?:
+		| ((exit: Exit.Exit<A, E>, variables: Variables) => void)
+		| undefined;
+}
+
+/**
  * What {@link useMutation} returns.
  *
  * @example
@@ -1516,8 +1565,8 @@ export interface UseMutationResult<Variables, A, E> {
  * Uses a mutation in this component, with state of its own: two components
  * using one mutation never share a waiting or failed state. A run carries on
  * after the component unmounts, so its `onSuccess` and `invalidates` still
- * happen, though the callbacks given to `run` don't
- * ({@link UseMutationRunOptions}). The mutation's `concurrent` decides
+ * happen, though the callbacks given here ({@link UseMutationOptions}) and
+ * to `run` ({@link UseMutationRunOptions}) don't. The mutation's `concurrent` decides
  * how this component's runs overlap: `false` interrupts the previous one,
  * `"queue"` runs them one at a time, and `"drop"` ignores a run while the
  * one `result` shows is in progress. To show runs any component started, use
@@ -1554,10 +1603,15 @@ export interface UseMutationResult<Variables, A, E> {
  */
 export const useMutation = <Variables, A, E>(
 	mutation: Mutation.Mutation<Variables, A, E>,
+	options?: UseMutationOptions<Variables, A, E> | undefined,
 ): UseMutationResult<Variables, A, E> => {
 	const registry = useRegistry();
+	const callbacks = React.useRef(options);
+	React.useLayoutEffect(function keepLatestCallbacks() {
+		callbacks.current = options;
+	});
 	const handle = useHandle(
-		() => makeHandle(registry, mutation),
+		() => makeHandle(registry, mutation, () => callbacks.current),
 		[registry, mutation],
 	);
 	const result = useAtomValue(handle.result);

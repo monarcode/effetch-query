@@ -44,6 +44,12 @@ Guide: [4. Show a query](/docs/getting-started#4-show-a-query).
 
 ### QueryProvider [#queryprovider]
 
+```ts signature
+declare function QueryProvider(
+  props: QueryProviderProps | OwnedQueryProviderProps,
+): React.ReactElement;
+```
+
 Makes a [`QueryClient.QueryClient`](/docs/reference/query-client#queryclient) available to the hooks below it. It also provides the client's registry as `@effect/atom-react`'s `RegistryContext`, so atom-react's own hooks (`useAtomValue` and the rest) share the cache. Read the client with [`useQueryClient`](#usequeryclient). The hooks of `@monarcode/effetch-query/react`, and `HydrationBoundary`, throw a [`MissingQueryProviderError`](#missingqueryprovidererror) outside one.
 
 Give it a `client` you own ([`QueryProviderProps`](#queryproviderprops)), or a `make` it calls to own one, made again for each `resetKey` ([`OwnedQueryProviderProps`](#ownedqueryproviderprops)): a sign-out or an account switch then drops the previous account's cache. A mounted provider can switch between the two forms: the owned client is disposed when a `client` replaces it.
@@ -82,6 +88,13 @@ Thrown by [`useQueryClient`](#usequeryclient), the other hooks of `@monarcode/ef
 
 ### useQuery [#usequery]
 
+```ts signature
+declare function useQuery<A, E, B = A>(
+  query: Query.Query<A, E> | null,
+  options?: UseQuerySelectOptions<A, B> | undefined,
+): AsyncResult.AsyncResult<B, E>;
+```
+
 Reads a query and keeps it up to date while the component is mounted. On mount, and when `query` changes, it refetches the query if it's stale (`refetchOnMount`) or failed (`retryOnMount`), the mount policy, and while mounted it refetches on focus, reconnect and `refetchInterval` as the query's options say.
 
 With `select`, it returns the result of the selection instead (`UseQuerySelectOptions.select`), and the component doesn't re-render for changes the selection doesn't show.
@@ -89,6 +102,10 @@ With `select`, it returns the result of the selection instead (`UseQuerySelectOp
 Pass `null` to read nothing: it returns `AsyncResult.initial()` and fetches nothing (TanStack's `enabled: false`). In a server render it reads only the cache and never starts a fetch, and the mount refetch doesn't run. Throws a `MissingQueryProviderError` outside a `QueryProvider`.
 
 ### useQueryClient [#usequeryclient]
+
+```ts signature
+declare function useQueryClient(): QueryClient.QueryClient;
+```
 
 Returns the [`QueryClient.QueryClient`](/docs/reference/query-client#queryclient) of the nearest [`QueryProvider`](#queryprovider), for running Effects from event handlers. Throws a [`MissingQueryProviderError`](#missingqueryprovidererror) outside one.
 
@@ -120,6 +137,13 @@ Guide: [Read a query as an object](/docs/react/as-object).
 
 ### useQueryState [#usequerystate]
 
+```ts signature
+declare function useQueryState<A, E, B = A>(
+  query: Query.Query<A, E> | null,
+  options?: UseQuerySelectOptions<A, B> | undefined,
+): UseQueryStateResult<B, E>;
+```
+
 Reads a query as [`useQuery`](#usequery) does, and returns its result as an object of fields: `status`, `data`, `error`, `isFetching`, `isPlaceholder`, `refetch` and more, close to TanStack Query's shape. It fetches, refetches and takes options as [`useQuery`](#usequery) does, `select` and `keepPrevious` included.
 
 Check `status` before reading `data`: it narrows the object ([`UseQueryStateResult`](#usequerystateresult)). A failure keeps the last success as `data`, and its `error` is typed; match each error by its `_tag`, or use `result` with `AsyncResult.builder`. The object keeps its identity while nothing in it changes. Throws a `MissingQueryProviderError` outside a `QueryProvider`.
@@ -130,9 +154,25 @@ What [`useQueryState`](#usequerystate) returns: one of three shapes, told apart 
 
 ### useInfiniteQueryState [#useinfinitequerystate]
 
+```ts signature
+declare function useInfiniteQueryState<A, E, P>(
+  query: InfiniteQuery.InfiniteQuery<A, E, P> | null,
+  options?: UseQueryOptions | undefined,
+): UseInfiniteQueryStateResult<A, E, P>;
+```
+
 Reads an [`InfiniteQuery.InfiniteQuery`](/docs/reference/infinite-query#infinitequery) as [`useInfiniteQuery`](#useinfinitequery) does, and returns its result as an object of fields, as [`useQueryState`](#usequerystate) does, with the page controls beside them: close to TanStack Query's `useInfiniteQuery`. `data.pages` holds the loaded pages once `status` is `"success"`, and a page that fails makes it a `"failure"` whose `data` still holds them. The object keeps its identity while nothing in it changes. It fetches, and throws, as [`useInfiniteQuery`](#useinfinitequery) does.
 
 ### useQueriesState [#usequeriesstate]
+
+```ts signature
+declare function useQueriesState<
+  const Queries extends ReadonlyArray<Query.Query<any, any> | null>,
+>(
+  queries: Queries,
+  options?: UseQueriesOptions | undefined,
+): UseQueriesStateResult<Queries>;
+```
 
 Reads a list of queries as [`useQueries`](#usequeries) does, and returns each query's result as an object of fields, as [`useQueryState`](#usequerystate) does: close to TanStack Query's `useQueries`. A `null` entry is pending, and its `refetch` resolves at once.
 
@@ -140,9 +180,22 @@ Each object keeps its identity while its query's result does, and its `refetch` 
 
 ### useSuspenseInfiniteQueryState [#usesuspenseinfinitequerystate]
 
+```ts signature
+declare function useSuspenseInfiniteQueryState<A, E, P>(
+  query: InfiniteQuery.InfiniteQuery<A, E, P>,
+): UseSuspenseInfiniteQueryStateResult<A, E, P>;
+```
+
 Reads an [`InfiniteQuery.InfiniteQuery`](/docs/reference/infinite-query#infinitequery) through React Suspense, as [`useSuspenseInfiniteQuery`](#usesuspenseinfinitequery) does, and returns its result as an object of fields, as [`useSuspenseQueryState`](#usesuspensequerystate) does, with the page controls beside them: close to TanStack Query's `useSuspenseInfiniteQuery`. `data.pages` is always there. A page that fails makes `status` `"failure"`, with the loaded pages still in `data`. The object keeps its identity while nothing in it changes. It fetches, and throws, as [`useSuspenseInfiniteQuery`](#usesuspenseinfinitequery) does.
 
 ### useSuspenseQueryState [#usesuspensequerystate]
+
+```ts signature
+declare function useSuspenseQueryState<A, E, B = A>(
+  query: Query.Query<A, E>,
+  options?: UseSuspenseQueryOptions<A, B> | undefined,
+): UseSuspenseQueryStateResult<B, E>;
+```
 
 Reads a query through React Suspense, as [`useSuspenseQuery`](#usesuspensequery) does, and returns its result as an object of fields, as [`useQueryState`](#usequerystate) does: close to TanStack Query's `useSuspenseQuery`. It suspends until the query has a value and throws a failure with no value before it to the error boundary, so `data` is always there.
 
@@ -210,6 +263,15 @@ Guide: [Read several queries](/docs/react#read-several-queries).
 
 ### useQueries [#usequeries]
 
+```ts signature
+declare function useQueries<
+  const Queries extends ReadonlyArray<Query.Query<any, any> | null>,
+>(
+  queries: Queries,
+  options?: UseQueriesOptions | undefined,
+): UseQueriesResult<Queries>;
+```
+
 Reads a list of queries whose length can change between renders, such as one per selected item, and keeps each up to date as [`useQuery`](#usequery) does: it returns their results in the same order, and `Initial` for a `null` entry. Each query gets the mount policy when it joins the list. A query listed twice is read once, and shows in both places.
 
 The component re-renders when one of the results changes. The array keeps its identity while every result in it does, so it can be a dependency of `useMemo`. Combine the results with `AsyncResult.all`. In a server render it reads only the cache and never starts a fetch. Throws a `MissingQueryProviderError` outside a `QueryProvider`.
@@ -237,6 +299,10 @@ Guide: [Suspense and error boundaries](/docs/react/suspense).
 
 ### QueryBoundary [#queryboundary]
 
+```ts signature
+declare function QueryBoundary(props: QueryBoundaryProps): React.ReactNode;
+```
+
 Shows `pending` while the queries below suspend, and `failure` when one of them fails with nothing to show: a `Suspense` boundary inside an error boundary that catches only `QueryFailure`s. Its `retry` refetches the failed query and renders the children again. Any other error goes on to the next error boundary up.
 
 It shows `failure` until `retry` is called or the failed query succeeds some other way, such as a refetch on reconnect: while it shows, the query stays in use. `retry` refetches only the query that failed, so give each part of a screen that can fail on its own a boundary of its own. To show other content after a failure, such as the next item, give it a `key` (`key={id}`), so React makes a new boundary.
@@ -249,9 +315,20 @@ Thrown by `useSuspenseQuery` and `useSuspenseInfiniteQuery` (from `@monarcode/ef
 
 ### useResetQueryFailure [#useresetqueryfailure]
 
+```ts signature
+declare function useResetQueryFailure(): (error: unknown) => void;
+```
+
 Returns a function for an error boundary: given what the boundary caught, it refetches the query inside a `QueryFailure`, so the boundary can render its children again and have them suspend on the refetch. Other errors are ignored. [`useSuspenseQuery`](#usesuspensequery) and [`useSuspenseInfiniteQuery`](#usesuspenseinfinitequery) throw the failures it resets. Throws a `MissingQueryProviderError` outside a `QueryProvider`.
 
 ### useSuspenseQuery [#usesuspensequery]
+
+```ts signature
+declare function useSuspenseQuery<A, E, B = A>(
+  query: Query.Query<A, E>,
+  options?: UseSuspenseQueryOptions<A, B> | undefined,
+): AsyncResult.Success<B, E>;
+```
 
 Reads a query through React Suspense: it suspends until the query has a value, then returns its `Success`, which stays `waiting` while it refetches. A stale value is shown and refetched in the background (`refetchOnMount`), but one under a second old isn't, as TanStack does, so the value a component suspended on isn't fetched again as it mounts. While suspended, a component keeps its query in use until the fetch settles, even if React abandons the render.
 
@@ -294,6 +371,10 @@ Guide: [Refetch on demand](/docs/react/refetch).
 
 ### useRefetch [#userefetch]
 
+```ts signature
+declare function useRefetch(target: Query.Target): UseRefetchResult;
+```
+
 Refetches queries on demand, such as for pull to refresh, with a flag that is true only while this component's own refetch is in progress, unlike a query's `waiting`, which a background refetch also sets. It refetches the [`Query.Target`](/docs/reference/query#target)'s queries in use, as [`Query.refetch`](/docs/reference/query#refetch) does. For a screen made of queries with different keys, pass a [`Query.group`](/docs/reference/query#group) of them: it's refetching until every one has settled. Throws a `MissingQueryProviderError` outside a `QueryProvider`, and a [`Query.KeyHoldsTargetError`](/docs/reference/query#keyholdstargeterror) for a key that holds a query, a family or a group, such as `[todos, profile]`: pass a [`Query.group`](/docs/reference/query#group).
 
 ### UseRefetchResult [#userefetchresult]
@@ -311,11 +392,24 @@ Guide: [Load more](/docs/queries/infinite#load-more).
 
 ### useInfiniteQuery [#useinfinitequery]
 
+```ts signature
+declare function useInfiniteQuery<A, E, P>(
+  query: InfiniteQuery.InfiniteQuery<A, E, P> | null,
+  options?: UseQueryOptions | undefined,
+): UseInfiniteQueryResult<A, E, P>;
+```
+
 Reads an [`InfiniteQuery.InfiniteQuery`](/docs/reference/infinite-query#infinitequery) as [`useQuery`](#usequery) does (the mount policy, focus, reconnect and polling refetch every loaded page), with controls to fetch a page at either end: "load more" buttons and infinite scroll.
 
 A page fetch keeps the loaded pages shown: `result` stays a waiting `Success`, and `isFetchingNextPage` tells it from a refetch of every page. A page that fails makes `result` a `Failure` whose `previousSuccess` still holds the pages. Pass `null` to read nothing. It fetches, and throws, when [`useQuery`](#usequery) does.
 
 ### useSuspenseInfiniteQuery [#usesuspenseinfinitequery]
+
+```ts signature
+declare function useSuspenseInfiniteQuery<A, E, P>(
+  query: InfiniteQuery.InfiniteQuery<A, E, P>,
+): UseSuspenseInfiniteQueryResult<A, E, P>;
+```
 
 Reads an [`InfiniteQuery.InfiniteQuery`](/docs/reference/infinite-query#infinitequery) through React Suspense, as [`useSuspenseQuery`](#usesuspensequery) does, with the same page controls as [`useInfiniteQuery`](#useinfinitequery). It suspends only until the first page: later pages load while the loaded ones show, through `isFetchingNextPage`. A page that fails isn't thrown, since there are pages to show; only a failure with no pages before it reaches the error boundary, as a `QueryFailure`. It fetches, and throws, when [`useSuspenseQuery`](#usesuspensequery) does.
 
@@ -352,9 +446,27 @@ Guide: [Run a mutation](/docs/mutations/run).
 
 ### useMutation [#usemutation]
 
-Uses a mutation in this component, with state of its own: two components using one mutation never share a waiting or failed state. A run carries on after the component unmounts, so its `onSuccess` and `invalidates` still happen, though the callbacks given to `run` don't ([`UseMutationRunOptions`](#usemutationrunoptions)). The mutation's `concurrent` decides how this component's runs overlap: `false` interrupts the previous one, `"queue"` runs them one at a time, and `"drop"` ignores a run while the one `result` shows is in progress. To show runs any component started, use [`useMutationState`](#usemutationstate).
+```ts signature
+declare function useMutation<Variables, A, E>(
+  mutation: Mutation.Mutation<Variables, A, E>,
+  options?: UseMutationOptions<Variables, A, E> | undefined,
+): UseMutationResult<Variables, A, E>;
+```
+
+Uses a mutation in this component, with state of its own: two components using one mutation never share a waiting or failed state. A run carries on after the component unmounts, so its `onSuccess` and `invalidates` still happen, though the callbacks given here ([`UseMutationOptions`](#usemutationoptions)) and to `run` ([`UseMutationRunOptions`](#usemutationrunoptions)) don't. The mutation's `concurrent` decides how this component's runs overlap: `false` interrupts the previous one, `"queue"` runs them one at a time, and `"drop"` ignores a run while the one `result` shows is in progress. To show runs any component started, use [`useMutationState`](#usemutationstate).
 
 Define mutations at module level, with [`Mutation.make`](/docs/reference/mutation#make): a new definition on each render starts a new state. Outside React, run one with [`Mutation.run`](/docs/reference/mutation#run). Throws a `MissingQueryProviderError` outside a `QueryProvider`.
+
+### UseMutationOptions [#usemutationoptions]
+
+Callbacks for every run of one [`useMutation`](#usemutation), its second argument: TanStack's `useMutation({ onSuccess, onError, onSettled })`. They're called after the mutation's own callbacks, `invalidates` and the client's hooks, and before the callbacks given to `run` ([`UseMutationRunOptions`](#usemutationrunoptions)). Each render's are the ones called, so they can use the component's latest state.
+
+They're called for every run the component started, even after `reset` or a newer run, while it's mounted with this mutation: a run that settles after it unmounts, or passes another mutation, doesn't call them. Nor does a run that was interrupted, as `concurrent: false` interrupts the run before, or that never started, as with `concurrent: "drop"`. A callback that throws is logged with `console.error`; the ones after it still run.
+
+<auto-type-table
+  path="node_modules/@monarcode/effetch-query/dist/react/hooks.d.ts"
+  name="UseMutationOptions"
+/>
 
 ### UseMutationResult [#usemutationresult]
 
@@ -384,17 +496,33 @@ Guide: [Show activity](/docs/mutations/activity).
 
 ### useIsFetching [#useisfetching]
 
+```ts signature
+declare function useIsFetching(target?: Query.Target | undefined): number;
+```
+
 Counts the queries with a fetch in progress on this client: those the [`Query.Target`](/docs/reference/query#target) matches, or all of them without one, as [`Query.invalidate`](/docs/reference/query#invalidate) matches them. Background refetches count, so it suits an app-wide progress bar. The component re-renders when the count changes.
 
 A server render counts none, and so does the first render while the page hydrates. Throws a `MissingQueryProviderError` outside a `QueryProvider`, and a `Query.KeyHoldsTargetError` for a key that holds a query, a family or a group.
 
 ### useIsMutating [#useismutating]
 
+```ts signature
+declare function useIsMutating(
+  mutation?: Mutation.Mutation<never, unknown, unknown> | undefined,
+): number;
+```
+
 Counts the mutation runs in progress on this client: those of `mutation`, or of every mutation without one, whichever component or Effect started them. A run counts from when it starts until it settles, and a run `concurrent: "queue"` holds back counts while it waits. The component re-renders when the count changes.
 
 A server render counts none, and so does the first render while the page hydrates. Throws a `MissingQueryProviderError` outside a `QueryProvider`.
 
 ### useMutationState [#usemutationstate]
+
+```ts signature
+declare function useMutationState<Variables, A, E>(
+  mutation: Mutation.Mutation<Variables, A, E>,
+): ReadonlyArray<UseMutationStateRun<Variables, A, E>>;
+```
 
 Lists the runs of a mutation in progress on this client, oldest first, whichever component or Effect started them: a list can show the items a form elsewhere is still saving. A run is listed from when it starts until it settles, however it ends. A run `concurrent: "queue"` holds back is listed while it waits; one that `concurrent: false` makes wait for the run it replaces to roll back is listed once that's done. The list keeps its identity until the runs change.
 
@@ -414,6 +542,12 @@ A run of a mutation in progress, as [`useMutationState`](#usemutationstate) list
 Guide: [3. Load the cache in the browser](/docs/server-rendering#3-load-the-cache-in-the-browser).
 
 ### HydrationBoundary [#hydrationboundary]
+
+```ts signature
+declare function HydrationBoundary(
+  props: HydrationBoundaryProps,
+): React.ReactElement;
+```
 
 Loads a cache `QueryClient.dehydrate` sent from the server into the client of the nearest `QueryProvider`, as TanStack's `HydrationBoundary` does, so the tree below shows the server's data without fetching it again. Throws a `MissingQueryProviderError` outside a provider.
 

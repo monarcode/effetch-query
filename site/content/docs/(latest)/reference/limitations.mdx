@@ -54,6 +54,7 @@ app needs. Each limit says what to do instead, where there's a way.
   server's timestamp, and the browser compares it with its own clock, so a
   browser whose clock is behind the server's sees values fresh for longer.
 - **A server render's client needs disposing.** A client made for a request
-  and never disposed keeps its cache and its services in memory. Each
-  framework guide shows where to dispose it, starting from
+  and never disposed keeps its cache, and any services it built, in memory
+  until its queries' `gcTime` passes (5 minutes by default). Each framework
+  guide shows where to dispose it, starting from
   [Frameworks](/docs/frameworks).

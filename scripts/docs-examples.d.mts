@@ -9,6 +9,11 @@ export interface Example {
 	extension: "ts" | "tsx";
 	/** Its file name, as in "```ts todos.ts", if it has one. */
 	name: string | undefined;
+	/**
+	 * True for a "```ts signature" block: a declaration the API reference
+	 * generates, which isn't compiled or hovered.
+	 */
+	signature?: true;
 	code: string;
 }
 

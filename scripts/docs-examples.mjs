@@ -45,6 +45,10 @@ export const shims = {
 // file, which other blocks import as "./todos.js", the way an app's files
 // import each other. `no-twoslash` after it turns the site's hovers off.
 const opening = /^```(tsx?)(?:\s+([\w.-]+\.tsx?))?(?:\s+no-?twoslash)?$/;
+// "```ts signature": a declaration the API reference generates from the
+// types, not an example. It's read, so the site knows it, but not compiled,
+// and only the generated reference pages may have one (`check-docs.mjs`).
+const signatureOpening = /^```ts signature$/;
 // Any fence: three or more backticks or tildes, then its info string. It may
 // follow a list marker, as in "1. ```ts".
 const fenceOpen = /^(?:(?:[-*+]|\d+[.)])\s+)*((`{3,}|~{3,}).*)$/;
@@ -79,7 +83,8 @@ export function codeBlocks(file, lines, firstLine, report) {
 			const indent = line.indexOf(ticks);
 			const info = opener.slice(ticks.length);
 			const open = opening.exec(opener);
-			if (open === null && typeScriptInfo.test(info)) {
+			const signature = signatureOpening.test(opener);
+			if (open === null && !signature && typeScriptInfo.test(info)) {
 				report(
 					`${at}: fence TypeScript examples as \`\`\`ts or \`\`\`tsx, optionally with a file name (\`\`\`ts todos.ts)`,
 				);
@@ -88,10 +93,11 @@ export function codeBlocks(file, lines, firstLine, report) {
 				at,
 				ticks,
 				indent,
-				example: open !== null,
+				example: open !== null || signature,
+				signature,
 				file,
 				line: firstLine + index + 1,
-				extension: open?.[1],
+				extension: signature ? "ts" : open?.[1],
 				name: open?.[2],
 				code: [],
 			};
@@ -105,6 +111,7 @@ export function codeBlocks(file, lines, firstLine, report) {
 					line: block.line,
 					extension: block.extension,
 					name: block.name,
+					...(block.signature ? { signature: true } : {}),
 					code: block.code.join("\n"),
 				});
 			}
@@ -119,7 +126,7 @@ export function codeBlocks(file, lines, firstLine, report) {
 	return blocks;
 }
 
-/** The examples in the README and the site's pages. */
+/** The examples in the README and the site's pages, and their signature blocks. */
 export const markdownExamples = (report) =>
 	markdownFiles().flatMap((file) =>
 		codeBlocks(file, readFileSync(file, "utf8").split("\n"), 1, report),

@@ -21,6 +21,10 @@ Guide: [TanStack Router and Start](/docs/frameworks/tanstack-start).
 
 ### connectQueryClient [#connectqueryclient]
 
+```ts signature
+declare function connectQueryClient(options: ConnectQueryClientOptions): void;
+```
+
 Connects a query client to a TanStack Router (and so TanStack Start), as TanStack's `setupRouterSsrQueryIntegration` does for TanStack Query. Call it where the router is made: Start's `getRouter`, or your server and browser entries.
 
 - **On the server**, the queries your loaders loaded go with the page, and queries started while rendering follow as they start, those still loading as promises the browser waits for, so nothing is fetched twice. The client is disposed when the request ends: make one per request from a process-wide `ManagedRuntime` (`QueryClient.make({ runtime })`), so your app's layer is built once rather than per request (see the example).

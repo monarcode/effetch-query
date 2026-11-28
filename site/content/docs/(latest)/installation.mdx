@@ -13,7 +13,8 @@ You need:
 - `effect` 4.1 or later, which is a peer dependency;
 - an ESM project, since the package is ESM only;
 - one of the supported runtimes: browsers, React Native (Hermes), Node 20
-  or later, Bun or Deno.
+  or later, Bun or Deno;
+- TypeScript 5.7 or later, if you use TypeScript.
 
 ## Install the package
 
@@ -24,7 +25,7 @@ command:
 pnpm add @monarcode/effetch-query @monarcode/effetch effect
 ```
 
-If you use Effetch, you need `0.1.0-rc.4` or later in 0.1. You import it
+If you use Effetch, you need `0.1.0` or later in 0.1. You import it
 as `import { Fetch } from "@monarcode/effetch"`. Effetch is optional: to
 use any Effect instead, see
 [Queries from any Effect](/docs/queries/without-effetch).
@@ -75,6 +76,25 @@ import { Mutation, Query, QueryClient } from "@monarcode/effetch-query";
 If this line compiles, the package is installed.
 [Entry points](/docs/reference) lists every entry point and what it
 exports.
+
+## Versioning
+
+Effetch Query follows semantic versioning, and 0.1.0 is its first stable
+release. An update within 0.1, such as 0.1.1, doesn't break code written
+for 0.1.0:
+
+- the API of every entry point stays as it is: its functions, types,
+  options, hook results and error `_tag`s;
+- so do the TypeScript versions and runtimes it supports.
+
+Breaking changes wait for 0.2.0. The one exception follows Effect, which
+marks `effect/reactivity` unstable. Effetch Query is built on it, so when
+an Effect 4.x release changes it, a 0.1.x update can raise the oldest
+`effect` and `@effect/atom-react` it needs. The types that come from
+those modules, such as `AsyncResult` in `useQuery`'s result and the
+`AtomRegistry` of `client.registry`, change as Effect changes them. The
+[release notes](https://github.com/monarcode/effetch-query/blob/main/CHANGELOG.md)
+say when an update does either.
 
 ## What's next
 

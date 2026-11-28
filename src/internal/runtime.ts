@@ -35,6 +35,8 @@ export type SyncFetched = <A>(
 			readonly start: number;
 		}>;
 		readonly generation: number;
+		/** The queries whose syncs led to this fetch (`ClientState.syncCauses`). */
+		readonly causes: ReadonlySet<Query<any, any>> | undefined;
 	},
 ) => Effect.Effect<A>;
 
@@ -134,6 +136,13 @@ export interface ClientState {
 	readonly ages: WeakMap<Query<any, any>, Ages>;
 	/** Orders fetch attempts and writes, for those ages. */
 	clock: number;
+	/**
+	 * The queries whose syncs wrote a query each query reads, so led to its
+	 * next fetch, which takes them when it starts: its sync leaves alone the
+	 * queries they read (see `entitySync.ts`). A fetch that fails takes them
+	 * all the same, so they never reach a later one.
+	 */
+	readonly syncCauses: WeakMap<Query<any, any>, ReadonlySet<Query<any, any>>>;
 }
 
 export const makeClientState = (): ClientState => ({
@@ -155,6 +164,7 @@ export const makeClientState = (): ClientState => ({
 	pushes: new WeakMap(),
 	ages: new WeakMap(),
 	clock: 0,
+	syncCauses: new WeakMap(),
 });
 
 /** Adds a fiber to the ones `dispose()` interrupts, until it ends. */

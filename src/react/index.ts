@@ -9,6 +9,7 @@ export {
 	useIsFetching,
 	useIsMutating,
 	useMutation,
+	type UseMutationOptions,
 	type UseMutationResult,
 	type UseMutationRunOptions,
 	useMutationState,

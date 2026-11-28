@@ -21,9 +21,19 @@ Guide: [3. Define your queries](/docs/getting-started#3-define-your-queries).
 
 ### Query.make [#make]
 
+```ts signature
+declare function make<A, E>(options: MakeOptions<A, E>): Query<A, E>;
+```
+
 Defines a query with no arguments. Nothing is fetched until it's used.
 
 ### Query.family [#family]
+
+```ts signature
+declare function family<Args, A, E>(
+  options: FamilyOptions<Args, A, E>,
+): Family<Args, A, E>;
+```
 
 Defines a [`Family`](#family-type): one query per argument, each cached on its own.
 
@@ -68,9 +78,17 @@ Because it's an atom, it works with `@effect/atom-react`'s hooks, `Atom.map` and
 
 ### Query.isQuery [#isquery]
 
+```ts signature
+declare function isQuery(value: unknown): value is Query<unknown, unknown>;
+```
+
 Checks whether a value is a [`Query`](#query), as opposed to another atom or value.
 
 ### Query.TypeId [#typeid]
+
+```ts signature
+declare const TypeId: "~@monarcode/effetch-query/Query";
+```
 
 The property that marks a [`Query`](#query), so it can be told apart from other atoms.
 
@@ -142,6 +160,10 @@ Guide: [Queries from a stream](/docs/queries/streams).
 
 ### Query.stream [#stream]
 
+```ts signature
+declare function stream<A, E>(options: MakeStreamOptions<A, E>): Query<A, E>;
+```
+
 Defines a query whose value is the latest element of a `Stream`, such as prices from a WebSocket or events from Server-Sent Events. Nothing runs until it's used.
 
 - The stream runs while the query is read, and stops about a second after its last reader leaves; the value stays cached for `gcTime`, and the stream starts again for the next reader.
@@ -151,6 +173,12 @@ Defines a query whose value is the latest element of a `Stream`, such as prices 
 - A server render shows only what's cached, and doesn't start it. [`prefetch`](#prefetch) on the server runs it to its first element, which [`QueryClient.dehydrate`](/docs/reference/query-client#dehydrate) sends with a `schema`.
 
 ### Query.streamFamily [#streamfamily]
+
+```ts signature
+declare function streamFamily<Args, A, E>(
+  options: StreamFamilyOptions<Args, A, E>,
+): Family<Args, A, E>;
+```
 
 Defines a [`Family`](#family-type) of stream queries: one per argument, each with its own stream, as [`stream`](#stream) makes one.
 
@@ -187,6 +215,12 @@ Guide: [Read and write the cache](/docs/cache).
 
 ### Query.clear [#clear]
 
+```ts signature
+declare function clear(
+  target: Target,
+): Effect.Effect<void, never, QueryClient.QueryClient>;
+```
+
 Drops the matching queries' values, and those written with [`set`](#set), without fetching: TanStack's `removeQueries` and `queryClient.clear()`. Use it when the values must go and refetching would fail, such as on signing out.
 
 - A query in use shows `Initial`, not waiting, and a fetch in progress is interrupted. It stays empty through focus, reconnect, `refetchInterval` and `Reactivity` keys, until something asks for it: a component that starts using it, [`fetch`](#fetch), [`invalidate`](#invalidate) or [`refetch`](#refetch).
@@ -201,21 +235,51 @@ A component reading a derived atom through `useAtomValue` doesn't ask for the qu
 
 ### Query.fetch [#fetch]
 
+```ts signature
+declare function fetch<A, E>(
+  query: Query<A, E>,
+): Effect.Effect<A, E, QueryClient.QueryClient>;
+```
+
 Returns a query's value: the cached one if it's fresh (younger than `staleTime`), otherwise the result of a new fetch. Joins a fetch already in progress. Fails with the query's error, and dies on defects, as its own Effect does. To read the cache without fetching, use [`get`](#get).
 
 ### Query.get [#get]
+
+```ts signature
+declare function get<A, E>(
+  query: Query<A, E>,
+): Effect.Effect<Option.Option<A>, never, QueryClient.QueryClient>;
+```
 
 Returns a query's cached value, if it has one. Never fetches (use [`fetch`](#fetch) for that). A query whose last fetch failed still returns the value it had before. Write it with [`set`](#set) or [`update`](#update). Outside Effect, read it with [`QueryClient.get`](/docs/reference/query-client#get).
 
 ### Query.invalidate [#invalidate]
 
+```ts signature
+declare function invalidate(
+  target: Target,
+): Effect.Effect<void, never, QueryClient.QueryClient>;
+```
+
 Marks the matching queries stale. Those in use (as [`refetch`](#refetch) defines it) refetch at once; the others refetch the next time they're used. Completes without waiting for the refetches.
 
 ### Query.prefetch [#prefetch]
 
+```ts signature
+declare function prefetch<A, E>(
+  query: Query<A, E>,
+): Effect.Effect<void, never, QueryClient.QueryClient>;
+```
+
 Fetches a query unless its value is fresh, like [`fetch`](#fetch), but never fails: use it to warm the cache before the value is needed. Completes when the fetch settles; a failure shows in the query's result instead.
 
 ### Query.refetch [#refetch]
+
+```ts signature
+declare function refetch(
+  target: Target,
+): Effect.Effect<void, never, QueryClient.QueryClient>;
+```
 
 Refetches the matching queries that are in use, and completes when they have all settled. Their failures don't fail it: each query shows its own.
 
@@ -223,13 +287,37 @@ A query is in use while something subscribes to it, or to an atom or query that 
 
 ### Query.reset [#reset]
 
+```ts signature
+declare function reset(
+  target: Target,
+): Effect.Effect<void, never, QueryClient.QueryClient>;
+```
+
 Puts the matching queries back to `Initial`, dropping their values and any written with [`set`](#set). Those in use (as [`refetch`](#refetch) defines it) fetch again at once, and a fetch in progress is replaced; the others fetch the next time they're used. Completes without waiting for the fetches.
 
 ### Query.set [#set]
 
+```ts signature
+declare function set<A, E>(
+  query: Query<A, E>,
+  value: A,
+): Effect.Effect<void, never, QueryClient.QueryClient>;
+```
+
 Writes a query's value. It's shown until a fetch settles after the write, including while that fetch is in progress; if the fetch fails, it stays as the query's last value. A query that isn't cached yet is cached with the value, without fetching. The value counts as fresh data: a query invalidated while nothing used it isn't refetched for it until it's older than `staleTime`. The client's `queries` hooks don't run for it. Made in a mutation's `optimistic`, the write is undone if the run fails.
 
 ### Query.update [#update]
+
+```ts signature
+declare function update<A, E>(
+  query: Query<A, E>,
+  f: (value: A) => A,
+): Effect.Effect<void, never, QueryClient.QueryClient>;
+declare function update<Args, A, E>(
+  family: Family<Args, A, E>,
+  f: (value: A, args: Args) => A,
+): Effect.Effect<void, never, QueryClient.QueryClient>;
+```
 
 Writes a value computed from a query's cached one, as [`set`](#set) does, and is undone the same way in a mutation's `optimistic`. Does nothing if the query has no value.
 
@@ -240,6 +328,12 @@ Given a [`Family`](#family-type), it writes every cached member, as TanStack's `
 Guide: [Targets](/docs/queries/keys#targets).
 
 ### Query.group [#group]
+
+```ts signature
+declare function group<const Targets extends ReadonlyArray<Target>>(
+  ...targets: Targets & GroupTargets<Targets>
+): Group;
+```
 
 Combines targets into one [`Group`](#group-type), for acting on unrelated queries together: pass it wherever a [`Target`](#target) goes, to [`refetch`](#refetch), [`invalidate`](#invalidate), [`reset`](#reset), [`clear`](#clear), a mutation's `invalidates` or `useRefetch`. It matches every query one of its targets matches, and each only once, so a family and one of its own queries in a group refetch that query once. Groups given to it are flattened.
 

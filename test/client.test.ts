@@ -267,6 +267,70 @@ describe("QueryClient.make with a runtime", () => {
 		await appRuntime.dispose();
 	});
 
+	it("shares one Reactivity between clients whichever builds first", async () => {
+		const appRuntime = ManagedRuntime.make(servicesLayer("hello"));
+		const first = QueryClient.make({ runtime: appRuntime });
+		const firstTodos = reactiveCount();
+		first.registry.mount(firstTodos);
+		await valueOf(first.registry, firstTodos);
+		const second = QueryClient.make({ runtime: appRuntime });
+		const secondTodos = reactiveCount();
+		await second.runPromise(Effect.void);
+		second.registry.mount(secondTodos);
+		await valueOf(second.registry, secondTodos);
+
+		await second.runPromise(Reactivity.invalidate(["todos"]));
+
+		expect(await valueOf(first.registry, firstTodos)).toBe(2);
+		expect(await valueOf(second.registry, secondTodos)).toBe(2);
+		await first.dispose();
+		await second.dispose();
+		await appRuntime.dispose();
+	});
+
+	it("leaves nothing of a client in the runtime's memo map, so one never disposed can be freed", async () => {
+		const appRuntime = ManagedRuntime.make(servicesLayer("hello"));
+		const todos = reactiveCount();
+		const useClient = async () => {
+			const client = QueryClient.make({ runtime: appRuntime });
+			client.registry.mount(todos);
+			await valueOf(client.registry, todos);
+			await client.runPromise(readGreeting);
+		};
+		// The memo map's entries, which aren't part of its public type.
+		const entries = () =>
+			(
+				appRuntime.memoMap as unknown as {
+					readonly map: Map<unknown, unknown>;
+				}
+			).map.size;
+		await useClient();
+		const size = entries();
+
+		await useClient();
+		await useClient();
+
+		expect(entries()).toBe(size);
+		await appRuntime.dispose();
+	});
+
+	it("builds a layer given with a shared memo map once, for every client, until the last is disposed", async () => {
+		const { counts, layer } = countingLayer("hello");
+		const memoMap = Layer.makeMemoMapUnsafe();
+		const first = QueryClient.make({ layer, memoMap });
+		const second = QueryClient.make({ layer, memoMap });
+
+		expect(await first.runPromise(readGreeting)).toBe("hello");
+		expect(await second.runPromise(readGreeting)).toBe("hello");
+		expect(await valueOf(second.registry, greeting)).toBe("hello");
+		expect(counts).toEqual({ builds: 1, releases: 0 });
+
+		await first.dispose();
+		expect(counts.releases).toBe(0);
+		await second.dispose();
+		expect(counts).toEqual({ builds: 1, releases: 1 });
+	});
+
 	it("dies with the runtime's build failure", async () => {
 		const appRuntime = ManagedRuntime.make(
 			Layer.merge(

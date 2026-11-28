@@ -63,7 +63,7 @@ export const Route = createFileRoute("/llms.txt")({
 						`- [Changelog](https://raw.githubusercontent.com/${gitConfig.user}/${gitConfig.repo}/${gitConfig.ref}/CHANGELOG.md): What changed in each release, and what to change in your code, as Markdown.`,
 						`- [Source on GitHub](${GITHUB}): The package's source, its tests and runnable examples.`,
 						"- [Package on npm](https://www.npmjs.com/package/@monarcode/effetch-query): The published versions of `@monarcode/effetch-query`.",
-						"- [Effetch](https://effetch.pages.dev/llms.txt): The typed HTTP client for Effect that Effetch Query pairs with, as its own llms.txt.",
+						"- [Effetch](https://effetch.monarcode.dev/llms.txt): The typed HTTP client for Effect that Effetch Query pairs with, as its own llms.txt.",
 						"",
 					].join("\n"),
 					{ headers: { "Content-Type": "text/plain; charset=utf-8" } },

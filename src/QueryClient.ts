@@ -2,7 +2,7 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import type * as Exit from "effect/Exit";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import { constVoid } from "effect/Function";
 import * as Layer from "effect/Layer";
@@ -388,11 +388,13 @@ export interface LayerOptions extends CommonOptions {
  * if that fails, or the runtime has been disposed, everything that needs it
  * dies.
  *
- * The client builds its own parts with the runtime's `memoMap`, so it shares
- * the runtime's `Reactivity` with the services the runtime built (an SQL
- * client publishes on it) and with the runtime's other clients: a
- * `Reactivity.invalidate` in any of them refetches the matching queries of
- * all. No cached values cross between clients.
+ * The client shares the runtime's `Reactivity`, from its `memoMap`, with
+ * the services the runtime built (an SQL client publishes on it) and with
+ * the runtime's other clients: a `Reactivity.invalidate` in any of them
+ * refetches the matching queries of all. No cached values cross between
+ * clients. Its own parts are built apart from the runtime's, so a client
+ * that's never disposed, such as one made for a server render, leaves the
+ * runtime holding nothing of it once its queries' `gcTime` passes.
  *
  * @example
  * ```ts
@@ -930,14 +932,41 @@ export const make = (...[given]: OptionalOptions): QueryClient => {
 	const options: AnyOptions = given ?? {};
 	const appRuntime = options.runtime;
 	const appLayer = options.layer;
-	const memoMap =
+	const sharedMemoMap =
 		appRuntime?.memoMap ?? options.memoMap ?? Layer.makeMemoMapUnsafe();
+	// The client's own layers are new objects, and a memo map keeps every
+	// layer built with it until the scope that built it closes. Built with a
+	// shared memo map, they would keep a client that's never disposed (one
+	// made per server render) for as long as the map lives. They go in a
+	// child map, freed with the client; the app's layer is built with the
+	// shared one, so clients share its services.
+	const memoMap =
+		appRuntime === undefined && options.memoMap === undefined
+			? sharedMemoMap
+			: Layer.forkMemoMapUnsafe(sharedMemoMap);
+	const shared = <A, E>(layer: Layer.Layer<A, E>): Layer.Layer<A, E> =>
+		Layer.fromBuild((_, scope) =>
+			Layer.buildWithMemoMap(layer, sharedMemoMap, scope),
+		);
+	// A child map builds what its parent doesn't have yet, so `Reactivity`
+	// goes in the shared map now, before the client's runtime, its atoms or
+	// the app's runtime ask for it: all of them find this one.
+	const reactivityScope = Scope.makeUnsafe();
+	if (memoMap !== sharedMemoMap) {
+		Effect.runFork(
+			Layer.buildWithMemoMap(
+				Reactivity.layer,
+				sharedMemoMap,
+				reactivityScope,
+			),
+		);
+	}
 	// Read when it's needed: disposing a runtime replaces its `contextEffect`.
 	const app =
 		appRuntime === undefined
 			? // With no layer, the types allow it only when Register declares no
 				// services, so the empty layer provides all of them.
-				(appLayer ?? (Layer.empty as Layer.Layer<Services>))
+				shared(appLayer ?? (Layer.empty as Layer.Layer<Services>))
 			: Layer.effectContext(Effect.suspend(() => appRuntime.contextEffect));
 	// `Reactivity.layer` is last so it wins over one in the app's services:
 	// the runtime's atoms build the same layer with the same memo map, so
@@ -1048,6 +1077,7 @@ export const make = (...[given]: OptionalOptions): QueryClient => {
 						Effect.suspend(() => Fiber.interruptAll([...state.fibers])),
 					),
 					Effect.ensuring(runtime.disposeEffect),
+					Effect.ensuring(Scope.close(reactivityScope, Exit.void)),
 				),
 			),
 	};

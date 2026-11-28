@@ -21,6 +21,12 @@ Guide: [React Native](/docs/react/react-native).
 
 ### reactNativeSignals [#reactnativesignals]
 
+```ts signature
+declare function reactNativeSignals(
+  options: ReactNativeSignalsOptions,
+): Signals.Signals;
+```
+
 Makes signals for React Native: focus is the app coming back to the foreground (`AppState` changing to `"active"` from anything else), and online follows NetInfo's `isConnected`, where `null` (not known yet) counts as online. Pass them as the `signals` option of `QueryClient.make`, in place of the default [`Signals.browser`](/docs/reference/signals#browser), which never changes without a DOM. The parameters are [`AppStateLike`](#appstatelike) and [`NetInfoLike`](#netinfolike).
 
 Each client starts its own listeners when one of its queries first needs them, and stops them once no cached query does or the client is disposed, so one set of signals can serve several clients.

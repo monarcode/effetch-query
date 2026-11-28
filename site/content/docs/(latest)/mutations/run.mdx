@@ -141,6 +141,55 @@ fills in an answer for the old input. If the lookup only reads, make it a
 query keyed by its input instead, read with
 `useQuery(input === "" ? null : lookup(input))`.
 
+## Add callbacks for every run
+
+`useMutation` takes the same callbacks as its second argument, a
+`UseMutationOptions`, as TanStack Query's `useMutation({ onSuccess })`
+does. They're called for every run the component starts:
+
+```tsx
+import { useMutation } from "@monarcode/effetch-query/react";
+
+import type { Todo } from "./api.js";
+import { toggleTodo } from "./toggle-todo.js";
+
+export function DoneToggle({
+  todo,
+  notify,
+}: {
+  readonly todo: Todo;
+  readonly notify: (message: string) => void;
+}) {
+  const { result, run } = useMutation(toggleTodo, {
+    onSuccess: (saved) => notify(`Saved "${saved.title}"`),
+    onFailure: () => notify("Couldn't save the todo"),
+  });
+
+  return (
+    <button
+      type="button"
+      disabled={result.waiting}
+      onClick={() =>
+        run({ params: { id: todo.id }, body: { done: !todo.done } })
+      }
+    >
+      {todo.done ? "Undo" : "Done"}
+    </button>
+  );
+}
+```
+
+They run after the mutation's own callbacks, its `invalidates` and the
+client's hooks, and before the ones given to `run`. Each render's are the
+ones called, so they see the component's latest props and state.
+
+Unlike `run`'s, they aren't dropped by `reset` or a newer run, so two quick
+clicks call them twice. That's with the default `concurrent: true` or with
+`"queue"`: with `concurrent: false` the second run interrupts the first,
+and with `"drop"` the second never starts, so they're called once. They're
+dropped once the component unmounts or passes another mutation, and for a
+run that was interrupted or never started.
+
 ## When runs overlap
 
 A component can start a run while its previous run is still saving, such

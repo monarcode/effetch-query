@@ -21,9 +21,17 @@ Guide: [Focus and online signals](/docs/client#focus-and-online-signals).
 
 ### Signals.browser [#browser]
 
+```ts signature
+declare const browser: Signals;
+```
+
 The browser's signals, the default: focus is the page becoming visible again, and online follows `navigator.onLine`. Without a DOM, such as on a server or in React Native, they never change.
 
 ### Signals.none [#none]
+
+```ts signature
+declare const none: Signals;
+```
 
 Signals that never change: no query refetches on focus or reconnect. The default is [`browser`](#browser).
 

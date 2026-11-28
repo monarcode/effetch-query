@@ -21,9 +21,17 @@ Guide: [The query client](/docs/client).
 
 ### QueryClient.make [#make]
 
+```ts signature
+declare function make(...options: OptionalOptions): QueryClient;
+```
+
 Creates a [`QueryClient`](#queryclient). Nothing is built until the client is first used: then it builds `layer` once and keeps it until `QueryClient.dispose`. Given a `runtime` instead, it uses the runtime's services and builds none of its own ([`RuntimeOptions`](#runtimeoptions)). With no services declared in [`Register`](#register), the options can be left out ([`OptionalOptions`](#optionaloptions)).
 
 ### QueryClient.QueryClient [#queryclient]
+
+```ts signature
+declare const QueryClient: Context.Service<QueryClient, QueryClient>;
+```
 
 A query cache with its own `AtomRegistry.AtomRegistry`, and your services from its own build of your layer or from your runtime. Create one with [`make`](#make) (or [`layer`](#layer) in Effect programs). Every query, mutation and Effect-side cache function runs with it, as the [`QueryClient`](#queryclient) service.
 
@@ -37,6 +45,10 @@ The service every Effect-side cache function needs. Queries, mutations and the c
 />
 
 ### QueryClient.layer [#layer]
+
+```ts signature
+declare function layer(...options: OptionalOptions): Layer.Layer<QueryClient>;
+```
 
 Creates a [`QueryClient`](#queryclient) as a layer, for Effect programs and tests without React. The client is disposed when the layer's scope closes.
 
@@ -87,7 +99,7 @@ What queries, mutations and the client's hooks run with: your [`Services`](#serv
 
 The client doesn't own the runtime: `QueryClient.dispose` leaves it running. The runtime builds its layer the first time any client needs it; if that fails, or the runtime has been disposed, everything that needs it dies.
 
-The client builds its own parts with the runtime's `memoMap`, so it shares the runtime's `Reactivity` with the services the runtime built (an SQL client publishes on it) and with the runtime's other clients: a `Reactivity.invalidate` in any of them refetches the matching queries of all. No cached values cross between clients.
+The client shares the runtime's `Reactivity`, from its `memoMap`, with the services the runtime built (an SQL client publishes on it) and with the runtime's other clients: a `Reactivity.invalidate` in any of them refetches the matching queries of all. No cached values cross between clients. Its own parts are built apart from the runtime's, so a client that's never disposed, such as one made for a server render, leaves the runtime holding nothing of it once its queries' `gcTime` passes.
 
 <auto-type-table
   path="node_modules/@monarcode/effetch-query/dist/QueryClient.d.ts"
@@ -224,6 +236,13 @@ Guide: [Read and write outside Effect](/docs/cache#read-and-write-outside-effect
 
 ### QueryClient.get [#get]
 
+```ts signature
+declare function get<A, E>(
+  client: QueryClient,
+  query: Query.Query<A, E>,
+): Option.Option<A>;
+```
+
 Returns a query's cached value in `client`, if it has one, outside Effect: TanStack's `queryClient.getQueryData`. It reads as [`Query.get`](/docs/reference/query#get) does, without fetching, for code that can't wait for a promise, such as a form listener. Inside Effect, use [`Query.get`](/docs/reference/query#get).
 
 ## Send the cache [#send-the-cache]
@@ -231,6 +250,13 @@ Returns a query's cached value in `client`, if it has one, outside Effect: TanSt
 Guide: [Send the cache](/docs/server-rendering).
 
 ### QueryClient.dehydrate [#dehydrate]
+
+```ts signature
+declare function dehydrate(
+  client: QueryClient,
+  options?: DehydrateOptions | undefined,
+): DehydratedState;
+```
 
 Reads a client's cache to send to the browser, for server rendering, as TanStack's `dehydrate`. Load what the page needs first ([`Query.prefetch`](/docs/reference/query#prefetch) through `QueryClient.runPromise`), then send the result with the page and load it with [`hydrate`](#hydrate) (or `HydrationBoundary` from `@monarcode/effetch-query/react`).
 
@@ -265,6 +291,13 @@ Guide: [3. Load the cache in the browser](/docs/server-rendering#3-load-the-cach
 
 ### QueryClient.hydrate [#hydrate]
 
+```ts signature
+declare function hydrate(
+  client: QueryClient,
+  state: Iterable<Hydration.DehydratedAtom>,
+): void;
+```
+
 Loads a cache [`dehydrate`](#dehydrate) sent into a client, as TanStack's `hydrate`. A query that isn't cached shows its value the first time it's read, without fetching, and refetches once it's stale. A cached query takes it only if it's newer than the last data it has. A query the server was still loading waits for its result instead of fetching.
 
 Values its schema can't decode are dropped, and the query fetches. State from Effect's own `Hydration.dehydrate`, for other atoms, is loaded too.
@@ -274,6 +307,13 @@ Values its schema can't decode are dropped, and the query fetches. State from Ef
 Guide: [Dispose a client](/docs/client#dispose-a-client).
 
 ### QueryClient.disposeAfter [#disposeafter]
+
+```ts signature
+declare function disposeAfter(
+  client: QueryClient,
+  response: Response,
+): Response;
+```
 
 Returns `response` with its body wrapped so that `client` is disposed once the body has been sent: when it ends, fails, or the reader cancels it (a client that disconnects). A response with no body disposes the client at once. Use it for a client made per request on a server that answers with a streamed `Response`, where the request's handler returns before its streamed results are sent: React Router's middleware, Hono, `Bun.serve`, `Deno.serve`.
 

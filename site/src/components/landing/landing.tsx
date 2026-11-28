@@ -126,8 +126,8 @@ export function Landing() {
 					</ul>
 					<p className="band-note">
 						Browsers, React Native (Hermes), Node 20+, Bun and Deno. It
-						pairs with <a href="https://effetch.pages.dev">Effetch</a>,
-						the typed HTTP client for Effect, and works with any Effect
+						pairs with <a href="https://effetch.monarcode.dev">Effetch</a>
+						, the typed HTTP client for Effect, and works with any Effect
 						too.
 					</p>
 				</section>
@@ -281,7 +281,7 @@ function LandingFooter() {
 				<a href="https://www.npmjs.com/package/@monarcode/effetch-query">
 					npm
 				</a>
-				<a href="https://effetch.pages.dev">Effetch</a>
+				<a href="https://effetch.monarcode.dev">Effetch</a>
 				<a href="/llms.txt">llms.txt</a>
 			</nav>
 			<p className="footer-note">MIT licensed.</p>

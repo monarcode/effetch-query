@@ -422,6 +422,7 @@ const PAGES = [
 			InfinitePageControls: "Load more",
 			useMutation: "Run a mutation",
 			UseMutationResult: "Run a mutation",
+			UseMutationOptions: "Run a mutation",
 			UseMutationRunOptions: "Run a mutation",
 			useMutationState: "Show activity",
 			UseMutationStateRun: "Show activity",
@@ -591,6 +592,7 @@ function collect(page, program, checker) {
 			);
 		const shape = typeDocs(symbol, declaration);
 		entries.push({
+			signature: signatureOf(symbol, exported.name, checker),
 			deprecated: ts
 				.getJSDocTags(declaration)
 				.some((tag) => tag.tagName.text === "deprecated"),
@@ -693,7 +695,10 @@ name.
 					byName(a, b),
 			);
 		for (const entry of entries) {
-			body += `\n### ${entry.name} [#${entry.id}]\n\n${docsOf(entry, page, checker, targets)}\n`;
+			body += `\n### ${entry.name} [#${entry.id}]\n\n`;
+			if (entry.signature)
+				body += `\`\`\`ts signature\n${entry.signature}\n\`\`\`\n\n`;
+			body += `${docsOf(entry, page, checker, targets)}\n`;
 			if (entry.table) {
 				const declared = entry.source
 					.replace(/^src\//, "")
@@ -703,6 +708,76 @@ name.
 		}
 	}
 	return body;
+}
+
+const SIGNATURE_FLAGS =
+	ts.TypeFormatFlags.NoTruncation |
+	ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope;
+
+/**
+ * A value's declared type, as `declare` statements: one `function` per
+ * overload, or a `const`. Names read as the module that declares it writes
+ * them (`Effect.Effect`, `QueryClient.QueryClient`). A destructured
+ * parameter reads `props` for a component and `options` otherwise. None for a class, whose constructor says less
+ * than its docs.
+ */
+function signatureOf(symbol, name, checker) {
+	const at = symbol.valueDeclaration;
+	if (
+		at === undefined ||
+		!(symbol.flags & ts.SymbolFlags.Value) ||
+		symbol.flags & ts.SymbolFlags.Class
+	)
+		return undefined;
+	const type = checker.getTypeOfSymbolAtLocation(symbol, at);
+	const calls = type.getCallSignatures();
+	const destructured = /^[A-Z]/.test(name) ? "props" : "options";
+	const declared =
+		calls.length === 1
+			? declaredSignature(at, name, destructured)
+			: undefined;
+	if (declared) return declared;
+	const lines =
+		calls.length > 0 && type.getProperties().length === 0
+			? calls.map(
+					(call) =>
+						`declare function ${name}${checker.signatureToString(call, at, SIGNATURE_FLAGS)};`,
+				)
+			: [
+					`declare const ${name}: ${checker.typeToString(type, at, SIGNATURE_FLAGS)};`,
+				];
+	return lines.join("\n").replace(/\(\{[^()]*?\}: /g, `(${destructured}: `);
+}
+
+/**
+ * A function's signature as its source writes it, when every parameter and
+ * the return have a type there: it keeps the aliases the checker expands,
+ * such as `QueryClient.make`'s `OptionalOptions`, whose optionality depends
+ * on `Register`.
+ */
+function declaredSignature(at, name, destructured) {
+	const fn =
+		ts.isFunctionDeclaration(at) || ts.isFunctionExpression(at)
+			? at
+			: ts.isVariableDeclaration(at) &&
+				  at.type === undefined &&
+				  at.initializer &&
+				  (ts.isArrowFunction(at.initializer) ||
+						ts.isFunctionExpression(at.initializer))
+				? at.initializer
+				: undefined;
+	if (!fn?.type || fn.parameters.some((parameter) => !parameter.type))
+		return undefined;
+	const typeParameters = fn.typeParameters
+		? `<${fn.typeParameters.map((parameter) => parameter.getText()).join(", ")}>`
+		: "";
+	const parameters = fn.parameters.map(
+		(parameter) =>
+			`${parameter.dotDotDotToken ? "..." : ""}${
+				ts.isIdentifier(parameter.name) ? parameter.name.text : destructured
+			}${parameter.questionToken || parameter.initializer ? "?" : ""}: ${parameter.type.getText()}`,
+	);
+	return `declare function ${name}${typeParameters}(${parameters.join(", ")}): ${fn.type.getText()};`;
 }
 
 // A list item, bulleted or numbered.

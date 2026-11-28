@@ -124,6 +124,34 @@ const dependencies = (
 };
 
 /**
+ * The queries that read a query through `ctx.result`, and theirs: a write
+ * to it refetches them.
+ */
+const dependents = (
+	registry: AtomRegistry.AtomRegistry,
+	query: Query.Query<any, any>,
+): ReadonlySet<Query.Query<any, any>> => {
+	const nodes = registry.getNodes();
+	const found = new Set<Query.Query<any, any>>();
+	const seen = new Set<unknown>();
+	const pending = [query, internals(query).cache].flatMap((atom) => [
+		...(nodes.get(atom)?.children ?? []),
+	]);
+	for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+		if (seen.has(node)) {
+			continue;
+		}
+		seen.add(node);
+		const reader = cachedQuery(node.atom);
+		if (reader !== undefined && reader !== query) {
+			found.add(reader);
+		}
+		pending.push(...node.children);
+	}
+	return found;
+};
+
+/**
  * When each object in what a fetch's attempts read was read: an infinite
  * query's refetch reads its pages one after the other, and a retried page
  * later still. `undefined` for an object no attempt read.
@@ -187,15 +215,21 @@ const pull = <A>(
 		}),
 	);
 	const mine = MutableHashMap.empty<unknown, Copy>();
+	// Each copy's own age: a value can hold an id twice (a row that moved
+	// between pages of a refetch), and the older copy takes the newer.
+	const ownAge = new Map<object, number>();
+	let duplicated = false;
 	eachCopy(plan, value, (copy) => {
 		const id = entity.id(copy);
-		keepNewer(
-			mine,
-			id,
-			carried.has(copy)
-				? { copy, age: ageOf(state, query, entity, id), fresh: false }
-				: { copy, ...dateOf(copy) },
+		const dated: Copy = carried.has(copy)
+			? { copy, age: ageOf(state, query, entity, id), fresh: false }
+			: { copy, ...dateOf(copy) };
+		ownAge.set(copy, dated.age);
+		duplicated ||= Option.exists(
+			MutableHashMap.get(mine, id),
+			(known) => known.copy !== copy,
 		);
+		keepNewer(mine, id, dated);
 	});
 	const others = holding(registry, entity).filter(
 		(other) =>
@@ -234,13 +268,17 @@ const pull = <A>(
 		}
 	}
 	const next =
-		MutableHashMap.size(pulled) === 0
+		MutableHashMap.size(pulled) === 0 && !duplicated
 			? value
 			: (applyPlan(plan, value, (copy) =>
-					Option.match(MutableHashMap.get(pulled, entity.id(copy)), {
+					Option.match(MutableHashMap.get(mine, entity.id(copy)), {
 						onNone: () => copy,
-						onSome: ({ copy: newer }) =>
-							Equal.equals(copy, newer) ? copy : newer,
+						onSome: ({ copy: newer, age }) =>
+							newer === copy ||
+							age <= (ownAge.get(copy) ?? age) ||
+							Equal.equals(copy, newer)
+								? copy
+								: newer,
 					}),
 				) as A);
 	return { value: next, pass: { entity, plan, others, mine, pulled } };
@@ -249,14 +287,14 @@ const pull = <A>(
 /**
  * The writes of the fetched copies over older copies in other queries,
  * from the value with every entity's newer copies pulled in. Only the
- * copies this fetch read go, not carried, borrowed or pulled ones, and a
- * query the fetch depends on isn't written.
+ * copies this fetch read go, not carried, borrowed or pulled ones, and the
+ * queries `skip` names aren't written.
  */
 const push = (
 	state: ClientState,
 	pass: Pass,
 	value: unknown,
-	skip: ReadonlySet<Query.Query<any, any>>,
+	skip: (query: Query.Query<any, any>) => boolean,
 ): ReadonlyArray<Write> => {
 	const { entity, plan, others, mine, pulled } = pass;
 	// A copy another entity's pull rebuilt (an outer copy with a newer
@@ -268,7 +306,7 @@ const push = (
 		MutableHashMap.set(latest, entity.id(copy), copy);
 	});
 	return others.flatMap((other): ReadonlyArray<Write> => {
-		if (skip.has(other.query)) {
+		if (skip(other.query)) {
 			return [];
 		}
 		const ages: Array<readonly [unknown, number]> = [];
@@ -334,6 +372,23 @@ export const syncFetched: SyncFetched = (registry, query, value, fetch) =>
 			return Effect.succeed(value);
 		}
 		const state = registry.get(StateAtom);
+		// This fetch, and the ones whose syncs led to it. A write that would
+		// refetch one of them is left out: two queries that each make their
+		// own copy of a record (a `seenAt`) would refetch each other forever.
+		const chain = new Set(fetch.causes);
+		chain.add(query);
+		const readersOf = new Map<
+			Query.Query<any, any>,
+			ReadonlySet<Query.Query<any, any>>
+		>();
+		const readers = (other: Query.Query<any, any>) => {
+			let found = readersOf.get(other);
+			if (found === undefined) {
+				found = dependents(registry, other);
+				readersOf.set(other, found);
+			}
+			return found;
+		};
 		// A value the server sent, read by no attempt, is older than any fetch.
 		const base =
 			fetch.reads.length === 0
@@ -371,10 +426,13 @@ export const syncFetched: SyncFetched = (registry, query, value, fetch) =>
 					passes.push(pulled.pass);
 				}
 			}
-			const skip = dependencies(
+			const read = dependencies(
 				registry,
 				internals(query).fetchAtom(fetch.generation),
 			);
+			const skip = (other: Query.Query<any, any>) =>
+				read.has(other) ||
+				Array.from(readers(other)).some((reader) => chain.has(reader));
 			for (const pass of passes) {
 				writes.push(...push(state, pass, synced, skip));
 			}
@@ -415,6 +473,12 @@ export const syncFetched: SyncFetched = (registry, query, value, fetch) =>
 				// Recorded first: the registry stores the value before a
 				// listener can throw.
 				recordPush(state, other, apply, true);
+				for (const reader of readers(other)) {
+					state.syncCauses.set(
+						reader,
+						new Set([...(state.syncCauses.get(reader) ?? []), ...chain]),
+					);
+				}
 				writeKeepingAge(registry, other, next, current.value.timestamp);
 			} catch (cause) {
 				failures.push(cause);

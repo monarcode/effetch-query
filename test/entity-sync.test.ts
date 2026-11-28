@@ -787,6 +787,62 @@ describe("entity sync, from the review", () => {
 		unmount();
 	});
 
+	it("doesn't let two queries that make their own copies refetch each other forever", async () => {
+		const client = await syncing();
+		const reads = { left: 0, right: 0 };
+		let seen = 0;
+		const one = Query.make({
+			key: ["transactions", "one"],
+			run: () => Effect.succeed({ id: "t1", status: "Pending" }),
+			schema: { success: Transaction },
+		});
+		const all = Query.make({
+			key: ["transactions", "all"],
+			run: () => Effect.succeed([{ id: "t1", status: "Pending" }]),
+			schema: { success: Schema.Array(Transaction) },
+		});
+		// Each reads one query and holds its own copy of t1, which differs on
+		// every fetch, as a `seenAt` field would.
+		const left = Query.make({
+			key: ["transactions", "left"],
+			run: (ctx: Query.RunContext) =>
+				Effect.map(ctx.result(one), (t) => {
+					reads.left++;
+					return { ...t, status: `Seen ${++seen}` };
+				}),
+			schema: { success: Transaction },
+		});
+		const right = Query.make({
+			key: ["transactions", "right"],
+			run: (ctx: Query.RunContext) =>
+				Effect.map(ctx.result(all), (rows) => {
+					reads.right++;
+					return rows.map((t) => ({ ...t, status: `Seen ${++seen}` }));
+				}),
+			schema: { success: Schema.Array(Transaction) },
+		});
+		const unmountLeft = use(client.registry, left);
+		const unmountRight = use(client.registry, right);
+		for (let i = 0; i < 5; i++) {
+			await settle();
+		}
+		const before = reads.left + reads.right;
+
+		await client.runPromise(Query.refetch(one));
+		for (let i = 0; i < 20; i++) {
+			await settle();
+		}
+		const after = reads.left + reads.right;
+		for (let i = 0; i < 20; i++) {
+			await settle();
+		}
+
+		expect(after - before).toBeLessThanOrEqual(4);
+		expect(reads.left + reads.right).toBe(after);
+		unmountLeft();
+		unmountRight();
+	});
+
 	it("leaves out Effetch queries and infinite queries that opted out", async () => {
 		const records = new Map<string, Transaction>([
 			["t1", { id: "t1", status: "Pending" }],
@@ -942,6 +998,31 @@ describe("entity sync, paged and guarded", () => {
 			id: "t2",
 			status: "Refunded",
 		});
+	});
+
+	it("gives a record that moved to a newer page its newer copy on the older page too", async () => {
+		const client = await syncing();
+		const server = backend();
+		const pages = InfiniteQuery.make({
+			key: ["transactions", "moved"],
+			run: (cursor: number) =>
+				Effect.sync(() => ({
+					items: [server.records.get("t1")!],
+					next: cursor === 0 ? 1 : null,
+				})),
+			initialPageParam: 0,
+			nextPageParam: (last: typeof Page.Type) => last.next,
+			schema: { page: Page },
+		});
+		await client.runPromise(InfiniteQuery.fetchNextPage(pages));
+		server.set("t1", "Successful");
+
+		await client.runPromise(InfiniteQuery.fetchNextPage(pages));
+
+		expect(await items(client, pages)).toEqual([
+			"t1 Successful",
+			"t1 Successful",
+		]);
 	});
 
 	it("dates a page read before a retried page by when it was read", async () => {

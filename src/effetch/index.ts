@@ -28,7 +28,6 @@ import {
 import * as Mutation from "../Mutation.js";
 import type * as Query from "../Query.js";
 import type * as QueryClient from "../QueryClient.js";
-import { statusErrorSchemas, wireErrors } from "./wireErrors.js";
 
 /**
  * A schema whose decoding and encoding need nothing outside your registered
@@ -1140,7 +1139,7 @@ interface AnyClient {
  * client is made with, to send errors to the browser; from a
  * `Context.Service` key, give them in the options ({@link EndpointsOptions}).
  * The definitions of a `Fetch.Endpoints` class (`TodoApi.definitions`) work
- * as any other. It needs `@monarcode/effetch` 0.1, from `0.1.0-rc.4`.
+ * as any other. It needs `@monarcode/effetch` 0.1.0 or later in 0.1.
  *
  * @example
  * ```ts
@@ -1263,9 +1262,12 @@ export const fromClient = <
 		);
 		return self;
 	};
-	// An endpoint's queries cross the wire with its `output`, Effetch's
-	// errors and the endpoint's and client's status errors, keyed apart by
-	// method: `GET` and `HEAD` of one path share keys.
+	// An endpoint's queries cross the wire with its `output`, and its errors
+	// as Effetch encodes them, keyed apart by method: `GET` and `HEAD` of
+	// one path share keys.
+	const errorClient = {
+		config: { defaultError, statusErrors: clientStatusErrors },
+	};
 	const hydrationOf = (
 		endpoint: AnyEndpoint,
 		schema: (
@@ -1282,15 +1284,9 @@ export const fromClient = <
 								endpoint.output as Schema.Codec<unknown, unknown>,
 								endpoint.stream,
 							),
-							wireErrors(
-								(endpoint.error ?? defaultError) as
-									| Schema.Codec<unknown, unknown>
-									| undefined,
-								statusErrorSchemas(
-									endpoint.statusErrors,
-									clientStatusErrors,
-								),
-							),
+							Fetch.errorCodec(endpoint, {
+								client: errorClient,
+							}) as unknown as Schema.Codec<unknown, unknown>,
 						),
 					),
 					kind: endpoint.method === "GET" ? undefined : endpoint.method,

@@ -118,7 +118,10 @@ follows Vite's and Fumadocs' conventions, as its files do.
   docs check compiles like the README's, by the same rules. Any other
   TypeScript fence (` ```typescript `, `~~~ts`, ` ```ts title="…" `)
   fails the check, so no example skips it, and so does a page outside
-  `(latest)`. Block names (` ```ts todos.ts `) are one namespace across
+  `(latest)`. The one exception is ` ```ts signature `: a declaration the
+  reference generator writes from the types. The check reads it but
+  doesn't compile it, Twoslash skips it, and it fails the check on any
+  page the generator doesn't write. Block names (` ```ts todos.ts `) are one namespace across
   the README and every page: the examples build one app, whose files
   (`api.ts`, `todos.ts`, …) are defined once, mostly in Getting started,
   and imported from any page.
@@ -131,7 +134,8 @@ follows Vite's and Fumadocs' conventions, as its files do.
   check still compiles it.
 - The API reference pages in `reference/` (all but `index.mdx` and
   `limitations.mdx`) are generated from the JSDoc by
-  `scripts/reference-docs.mjs`. Don't edit them: after changing a public
+  `scripts/reference-docs.mjs`, with each value's signature from its
+  type. Don't edit them: after changing a public
   export or its docs, run `pnpm run docs:reference`. A new export needs a
   group in that script, and the docs check fails until it has one and the
   pages match.

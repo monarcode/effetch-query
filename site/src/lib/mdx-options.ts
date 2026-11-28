@@ -201,7 +201,7 @@ function rehypeExamples(build: boolean) {
 			}
 			next = found + 1;
 			const example = page[found];
-			if (!example || OPT_OUT.test(meta)) return;
+			if (!example || example.signature || OPT_OUT.test(meta)) return;
 			code.children = [
 				{ type: "text", value: twoslashSource(example, named) },
 			];

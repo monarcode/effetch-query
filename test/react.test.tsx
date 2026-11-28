@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { useAtomValue } from "@effect/atom-react";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -596,6 +597,117 @@ describe("useMutation", () => {
 		await pending;
 
 		expect(saved).toEqual([1]);
+	});
+});
+
+describe("useMutation's callbacks", () => {
+	it("calls them for every run, after the mutation's and before the run's, with the latest render's", async () => {
+		const client = await makeClient();
+		const calls: Array<string> = [];
+		const save = Mutation.make({
+			run: (n: number) =>
+				n < 0 ? Effect.fail(`negative ${n}`) : Effect.succeed(n * 2),
+			onSuccess: (value) =>
+				Effect.sync(() => calls.push(`mutation ${value}`)),
+		});
+		let controls:
+			| ReturnType<typeof useMutation<number, number, string>>
+			| undefined;
+		const Saver = ({ label }: { readonly label: string }) => {
+			controls = useMutation(save, {
+				onSuccess: (value, n) =>
+					calls.push(`${label} success ${value} ${n}`),
+				onFailure: (cause, n) =>
+					calls.push(`${label} failure ${Cause.squash(cause)} ${n}`),
+				onSettled: (exit) => calls.push(`${label} settled ${exit._tag}`),
+			});
+			return null;
+		};
+		const view = render(withClient(client, <Saver label="first" />));
+
+		await act(async () => {
+			await controls?.run(1, {
+				onSuccess: (value) => calls.push(`run ${value}`),
+			});
+		});
+		view.rerender(withClient(client, <Saver label="second" />));
+		await act(async () => {
+			await controls?.run(-1);
+		});
+
+		expect(calls).toEqual([
+			"mutation 2",
+			"first success 2 1",
+			"first settled Success",
+			"run 2",
+			"second failure negative -1 -1",
+			"second settled Failure",
+		]);
+	});
+
+	it("keeps them after reset and a newer run, and drops them after unmount", async () => {
+		const client = await makeClient();
+		const gates = [gate(), gate(), gate()];
+		const saved: Array<number> = [];
+		const save = Mutation.make({
+			run: (n: number) => Effect.as(gates[n]!.wait, n),
+			concurrent: true,
+		});
+		let controls:
+			| ReturnType<typeof useMutation<number, number, never>>
+			| undefined;
+		const Saver = () => {
+			controls = useMutation(save, {
+				onSuccess: (value) => saved.push(value),
+			});
+			return null;
+		};
+		const view = render(withClient(client, <Saver />));
+
+		const first = controls?.run(0);
+		const second = controls?.run(1);
+		act(() => controls?.reset());
+		gates[0]!.open();
+		gates[1]!.open();
+		await act(async () => {
+			await first;
+			await second;
+		});
+		const third = controls?.run(2);
+		view.unmount();
+		gates[2]!.open();
+		await third;
+
+		expect(saved).toEqual([0, 1]);
+	});
+
+	it("doesn't call them for a run that's interrupted", async () => {
+		const client = await makeClient();
+		const slow = gate();
+		const settled: Array<string> = [];
+		const save = Mutation.make({
+			run: (n: number) =>
+				n === 1 ? Effect.as(slow.wait, n) : Effect.succeed(n),
+			concurrent: false,
+		});
+		let controls:
+			| ReturnType<typeof useMutation<number, number, never>>
+			| undefined;
+		const Saver = () => {
+			controls = useMutation(save, {
+				onSettled: (exit, n) => settled.push(`${n} ${exit._tag}`),
+			});
+			return null;
+		};
+		render(withClient(client, <Saver />));
+
+		const first = controls?.run(1);
+		await act(async () => {
+			await controls?.run(2);
+			await first;
+		});
+
+		expect(settled).toEqual(["2 Success"]);
 	});
 });
 

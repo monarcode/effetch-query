@@ -40,7 +40,9 @@ export interface MutationHandle<Variables, A, E> {
 	/**
 	 * Starts a run. Resolves with its `Exit`, never rejects or throws. The
 	 * callbacks are called once it settles, unless it was interrupted, is no
-	 * longer the run `result` shows, or the handle was released. A run on a
+	 * longer the run `result` shows, or the handle was released; the use's
+	 * own callbacks first, for any run it started that isn't interrupted,
+	 * until it's released. A run on a
 	 * disposed client never starts, and calls none; nor does a run that
 	 * `concurrent: "drop"` drops, which resolves at once, interrupted.
 	 */
@@ -76,6 +78,9 @@ interface Shown<Variables, A, E> {
 export const makeHandle = <Variables, A, E>(
 	registry: AtomRegistry.AtomRegistry,
 	mutation: Mutation.Mutation<Variables, A, E>,
+	// The use's own callbacks, read when each run settles: called for every
+	// run it started, before the run's, until the handle is released.
+	useCallbacks?: () => RunCallbacks<Variables, A, E> | undefined,
 ): MutationHandle<Variables, A, E> => {
 	// The run `result` shows, and the last run started: `reset` clears only
 	// the first, so a `concurrent: false` run still replaces the last one.
@@ -153,9 +158,16 @@ export const makeHandle = <Variables, A, E>(
 			const settled = new Promise<Exit.Exit<A, E>>((resolve) =>
 				started.addObserver(resolve),
 			);
-			if (callbacks !== undefined) {
+			if (callbacks !== undefined || useCallbacks !== undefined) {
 				void settled.then((exit) => {
-					if (!released && shown?.fiber === started) {
+					if (released) {
+						return;
+					}
+					const always = useCallbacks?.();
+					if (always !== undefined) {
+						notify(always, input, exit);
+					}
+					if (callbacks !== undefined && shown?.fiber === started) {
 						notify(callbacks, input, exit);
 					}
 				});

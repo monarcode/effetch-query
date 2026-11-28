@@ -272,6 +272,30 @@ describe("useMutation", () => {
 		void run(1);
 	});
 
+	it("types useMutation's callbacks by the mutation", () => {
+		const save = Mutation.make({
+			run: (title: string) =>
+				title === ""
+					? Effect.fail(new Missing())
+					: Effect.succeed(title.length),
+		});
+
+		useMutation(save, {
+			onSuccess: (value, variables) => {
+				expectTypeOf(value).toEqualTypeOf<number>();
+				expectTypeOf(variables).toEqualTypeOf<string>();
+			},
+			onFailure: (cause) => {
+				expectTypeOf(cause).toEqualTypeOf<Cause.Cause<Missing>>();
+			},
+			onSettled: (exit) => {
+				expectTypeOf(exit).toEqualTypeOf<Exit.Exit<number, Missing>>();
+			},
+		});
+		// @ts-expect-error: the value is a number
+		useMutation(save, { onSuccess: (value: string) => value });
+	});
+
 	it("types the latest run's fields by the mutation", () => {
 		const save = Mutation.make({
 			run: (title: string) =>

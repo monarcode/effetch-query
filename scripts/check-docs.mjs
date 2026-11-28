@@ -281,7 +281,22 @@ for (const source of publicSources) {
 		);
 	}
 }
-examples.push(...markdownExamples((problem) => problems.push(problem)));
+// Signature blocks are generated from the types, so they aren't compiled:
+// only a generated reference page may have one.
+for (const example of markdownExamples((problem) => problems.push(problem))) {
+	if (example.signature === undefined) {
+		examples.push(example);
+	} else if (
+		!referenceSlugs.some(
+			(slug) =>
+				example.file === path.join(sitePages, "reference", `${slug}.mdx`),
+		)
+	) {
+		problems.push(
+			`${relative(example.file)}:${example.line}: a \`\`\`ts signature block belongs only on a generated reference page`,
+		);
+	}
+}
 
 const virtual = new Map();
 examples.forEach((example, index) => {
