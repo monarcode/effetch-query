@@ -2,6 +2,38 @@
 
 All notable changes to `@monarcode/effetch-query`, newest first.
 
+## 0.1.1
+
+Adds one option to `./effetch`'s `fromClient`, which uses Effetch 0.1.1's
+`redact`. Code written for 0.1.0 works as before, but `./effetch` now
+needs `@monarcode/effetch` 0.1.1 or later in 0.1. The changes since
+0.1.0:
+
+### Added
+
+- `fromClient(client, { redact: true })` sends less with its queries'
+  errors when `QueryClient.dehydrate` sends failures
+  (`failures: "include"`), so a server-rendered page's HTML doesn't carry
+  your backend's address or its raw responses. Each URL goes as its path,
+  an `HttpError` sends its body as its error schema encodes it in place
+  of the response text (a struct or a class sends only the fields it
+  declares), and a `DecodeError`'s message doesn't quote the response.
+  The server still has the whole error, so a component that shows one
+  should render its `_tag`, `method` and `status`, and its `body` when
+  the endpoint or the client has an error schema, not its `url`,
+  `message` or `text`, which differ after hydration. Without
+  `redact`, errors go as in 0.1.0. See
+  [Send less with `redact`](https://effetch-query.monarcode.dev/docs/server-rendering/whats-sent#send-less-with-redact).
+
+### Changed
+
+- `./effetch` needs `@monarcode/effetch` 0.1.1 or later in 0.1 (it was
+  0.1.0), since Effetch 0.1.0 ignores `redact`. The
+  [Versioning](https://effetch-query.monarcode.dev/docs/installation#versioning)
+  policy now says a 0.1.x update can raise the oldest Effetch 0.1.x it
+  needs.
+- Tested with Effect 4.2.0. It still works with Effect 4.1.0 or later.
+
 ## 0.1.0
 
 The first stable release. From here, an update within 0.1.x doesn't break

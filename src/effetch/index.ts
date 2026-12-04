@@ -167,6 +167,33 @@ export interface EndpointsOptions<
 	 */
 	readonly statusErrors?: SE | undefined;
 	/**
+	 * If true, these endpoints' queries send less with their errors when
+	 * `QueryClient.dehydrate` sends failures (`failures: "include"`), for a
+	 * server-rendered page, whose HTML anyone can read. They're sent as
+	 * Effetch's `Fetch.errorCodec` sends them with `redact: true`:
+	 *
+	 * - Each URL goes as its path, without the scheme and host, so the
+	 *   address of the backend your server calls stays on the server.
+	 * - An `HttpError` sends its `body`, as the endpoint's `error` schema or
+	 *   the client's `defaultError` encodes it, in place of the response's
+	 *   `text`, so a struct or a class sends only the fields it declares,
+	 *   while a schema that takes any JSON, such as `Schema.Unknown`, sends
+	 *   all of it. In the browser, `text` is that body as JSON. Without an
+	 *   error schema, no body goes, `body` is `undefined` and `text` is `""`.
+	 * - A `DecodeError`'s `message` doesn't quote the response.
+	 *
+	 * The server still has the whole error, so its render and the browser's
+	 * can differ. Render what both have: the `_tag`, `method` and `status`,
+	 * and the `body` when the endpoint or the client has an error schema.
+	 * The `url`, the `message` and an `HttpError`'s `text` differ.
+	 *
+	 * If false, the default, the errors go as in 0.1.0, with the request URL
+	 * and the response text.
+	 *
+	 * @since 0.1.1
+	 */
+	readonly redact?: boolean | undefined;
+	/**
 	 * If `"route"`, a mutation that succeeds invalidates its route's queries,
 	 * as {@link Query.invalidate} does: every query whose key starts with the
 	 * route's {@link EndpointQuery.key}, the `key` prefix and the path's
@@ -770,7 +797,8 @@ export interface Endpoints<
 	 * sent. The value goes with `output`, and, with `failures: "include"`,
 	 * Effetch's errors go too: an `HttpError` without its headers, though
 	 * with its request URL and response text, so keep secrets out of the
-	 * URLs your server calls; a `NetworkError` without its `cause`; a
+	 * URLs your server calls, or send less with
+	 * {@link EndpointsOptions.redact}; a `NetworkError` without its `cause`; a
 	 * `DecodeError` without its `issue`. Errors from `statusErrors` go as
 	 * their schemas encode them, the client's only when {@link fromClient}
 	 * has them: read from a `Fetch.Service` class, or given for a
@@ -1139,7 +1167,7 @@ interface AnyClient {
  * client is made with, to send errors to the browser; from a
  * `Context.Service` key, give them in the options ({@link EndpointsOptions}).
  * The definitions of a `Fetch.Endpoints` class (`TodoApi.definitions`) work
- * as any other. It needs `@monarcode/effetch` 0.1.0 or later in 0.1.
+ * as any other. It needs `@monarcode/effetch` 0.1.1 or later in 0.1.
  *
  * @example
  * ```ts
@@ -1268,6 +1296,7 @@ export const fromClient = <
 	const errorClient = {
 		config: { defaultError, statusErrors: clientStatusErrors },
 	};
+	const redact = options?.redact === true;
 	const hydrationOf = (
 		endpoint: AnyEndpoint,
 		schema: (
@@ -1286,6 +1315,7 @@ export const fromClient = <
 							),
 							Fetch.errorCodec(endpoint, {
 								client: errorClient,
+								redact,
 							}) as unknown as Schema.Codec<unknown, unknown>,
 						),
 					),

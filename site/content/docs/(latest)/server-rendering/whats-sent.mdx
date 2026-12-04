@@ -163,11 +163,45 @@ explains.
 An Effetch endpoint's errors go as follows:
 
 - an `HttpError` goes without its headers, but with its request URL and
-  response text, so keep secrets out of the URLs your server calls;
+  response text, so keep secrets out of the URLs your server calls, or
+  send less with [`redact`](#send-less-with-redact);
 - a `NetworkError` goes without its `cause`, and a `DecodeError` without
   its `issue`;
 - the errors of `statusErrors` go as their schemas encode them;
 - a query that failed with a plugin's error isn't sent.
+
+### Send less with `redact`
+
+The page's HTML carries what's sent, and anyone who loads the page can
+read it. To keep your backend's address and its raw responses on the
+server, pass `redact: true` to `fromClient`:
+
+```ts
+import { fromClient } from "@monarcode/effetch-query/effetch";
+
+import { ApiClient } from "./api.js";
+
+export const api = fromClient(ApiClient, { redact: true });
+```
+
+Its queries' errors then go as Effetch's
+[`Fetch.errorCodec`](https://effetch.monarcode.dev/docs/errors/across-the-wire)
+sends them with `redact: true`:
+
+- each URL goes as its path, without the scheme and host;
+- an `HttpError` sends its `body`, as the endpoint's `error` schema or
+  the client's `defaultError` encodes it, in place of the response text,
+  so a struct or a class sends only the fields it declares. A schema that
+  takes any JSON, such as `Schema.Unknown`, sends all of it, and without
+  an error schema, no body goes;
+- a `DecodeError`'s `message` doesn't quote the response.
+
+The server keeps the whole error, so what it renders and what the
+browser renders after hydration can differ. To keep them the same, a
+component that shows the error renders only what both sides have: its
+`_tag`, `method` and `status`, and its `body` when the endpoint or the
+client has an error schema. Not its `url`, its `message` or an
+`HttpError`'s `text`.
 
 `fromClient` reads the client's `defaultError` and `statusErrors` from a
 `Fetch.Service` class. A client of another kind needs them given, as the
