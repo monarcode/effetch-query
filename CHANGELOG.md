@@ -52,6 +52,12 @@ changes since 0.1.0:
   needs.
 - Tested with Effect 4.2.0. It still works with Effect 4.1.0 or later.
 
+### Documentation
+
+- The docs site has a
+  [Changelog](https://effetch-query.monarcode.dev/docs/changelog) page,
+  made from this file, and the Versioning section links to it.
+
 ## 0.1.0
 
 The first stable release. From here, an update within 0.1.x doesn't break
@@ -269,11 +275,9 @@ both together. Effetch Query's own API is unchanged.
   `fromClient` with it. Upgrade both together. In your own code, change
   each import:
 
-  ```ts
-  // Before
-  import * as Fetch from "@monarcode/effetch";
-  // After
-  import { Fetch } from "@monarcode/effetch";
+  ```diff
+  - import * as Fetch from "@monarcode/effetch";
+  + import { Fetch } from "@monarcode/effetch";
   ```
 
   `pnpm exec effetch-migrate` (or `npx -p @monarcode/effetch

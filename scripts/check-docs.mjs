@@ -4,6 +4,7 @@ import path from "node:path";
 
 import ts from "typescript";
 
+import { changelogPage, renderChangelog } from "./changelog-docs.mjs";
 import {
 	augments,
 	codeBlocks,
@@ -216,6 +217,21 @@ for (const [file, body] of reference.files) {
 			`${file}: out of date with the JSDoc. Run \`pnpm run docs:reference\`.`,
 		);
 	}
+}
+// The changelog page is what `scripts/changelog-docs.mjs` renders from
+// CHANGELOG.md, so it can't fall behind it.
+try {
+	const onDisk = path.join(root, changelogPage);
+	if (
+		!existsSync(onDisk) ||
+		readFileSync(onDisk, "utf8") !== renderChangelog()
+	) {
+		problems.push(
+			`${changelogPage}: out of date with CHANGELOG.md. Run \`pnpm run docs:changelog\`.`,
+		);
+	}
+} catch (error) {
+	problems.push(error instanceof Error ? error.message : String(error));
 }
 // The reference folder holds the generated pages and two written ones, and
 // its sidebar lists each: a page renamed or dropped from the generator
