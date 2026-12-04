@@ -26,7 +26,8 @@
 		".react-router",
 		"routeTree.gen.ts",
 		".tanstack",
-		"site/versions"
+		"site/versions",
+		"site/content/docs/(latest)/changelog.mdx"
 	],
 	"sortImports": {
 		"customGroups": [

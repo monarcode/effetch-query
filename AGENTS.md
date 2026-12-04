@@ -139,6 +139,13 @@ follows Vite's and Fumadocs' conventions, as its files do.
   export or its docs, run `pnpm run docs:reference`. A new export needs a
   group in that script, and the docs check fails until it has one and the
   pages match.
+- The changelog page (`changelog.mdx`) is generated from `CHANGELOG.md`
+  by `scripts/changelog-docs.mjs`, from 0.1.0 on: without its
+  `## Unreleased` section or the pre-releases before 0.1.0. Don't edit it:
+  after changing `CHANGELOG.md`, run `pnpm run docs:changelog`, or the
+  docs check fails. A TypeScript fence in a release the page shows fails
+  it too (the page's examples would be compiled), so fence code in
+  `CHANGELOG.md` as ` ```diff ` or ` ```text `.
 - Older release lines in `site/content/docs/<line>/` are snapshots of
   released docs, with that release's types in `site/versions/<line>/`.
   Don't edit them, and don't update them when the API changes: the docs

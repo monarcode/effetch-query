@@ -130,7 +130,8 @@ explains. A key that holds a query, a family or a group matches nothing,
 and the function dies with a `Query.KeyHoldsTargetError`.
 
 The following table lists the cache functions. Each returns an Effect,
-except `Query.group`, which makes a target:
+except `Query.results`, which returns a `Stream`, and `Query.group`, which
+makes a target:
 
 | Function                   | What it does                                                                                  |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
@@ -144,6 +145,8 @@ except `Query.group`, which makes a target:
 | `Query.refetch(target)`    | Refetches the queries in use, and completes when they've settled.                             |
 | `Query.reset(target)`      | Drops the values; queries in use fetch again.                                                 |
 | `Query.clear(target)`      | Drops the values without fetching; queries in use show `Initial` until something asks.        |
+| `Query.mount(query)`       | Keeps the query in use, as a mounted component does, until the scope closes.                  |
+| `Query.results(query)`     | A `Stream` of the query's result and each change to it, keeping it in use while it runs.      |
 | `Query.group(...targets)`  | One target for several: queries, families, keys or groups. Each matching query once.          |
 
 No function cancels a fetch in progress and keeps the query's value, as
@@ -202,6 +205,61 @@ entity.
 When you're done with a client, such as one made per request on a server,
 `queryClient.dispose()` releases everything it owns, as
 [The query client](/docs/client) describes.
+
+## Keep a query in use
+
+In React, a query is in use while a component shows it. Code without a
+component, such as a server, a worker or a test, keeps one in use with
+`Query.mount`. While the scope it runs in is open, the query fetches as a
+component's would: when it starts, unless its value is fresh, on its
+`refetchInterval`, and as its stream or `live` pushes arrive.
+`Query.invalidate` and `Query.refetch` refetch it, and it isn't collected
+after `gcTime`. `Query.mount` doesn't wait for a fetch: to get the value,
+`Query.fetch` it after mounting.
+
+This job keeps the open todos in use while it does its work, so
+invalidating them refetches them at once:
+
+```ts
+import * as Effect from "effect/Effect";
+
+import { Query } from "@monarcode/effetch-query";
+
+import { todos } from "./todos.js";
+
+export const withOpenTodos = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+  Effect.scoped(
+    Effect.andThen(Query.mount(todos({ query: { done: false } })), work),
+  );
+```
+
+To read what the query shows as well, use `Query.results`. It's a
+`Stream` of the query's result, then each change, as `useQuery` returns
+them: `Initial` before the first fetch, then successes and failures, with
+`waiting` set while a fetch is in progress. The query is in use while the
+stream runs. A failure doesn't end it, so keep the successes with
+`AsyncResult.isSuccess`. A `placeholder` shows as a success that's
+`waiting`, as in `useQuery`. This program logs a todo's title each time
+it changes:
+
+```ts
+import * as Effect from "effect/Effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Stream from "effect/Stream";
+
+import { Query } from "@monarcode/effetch-query";
+
+import { todo } from "./todos.js";
+
+export const logTitles = (id: number) =>
+  Query.results(todo({ params: { id } })).pipe(
+    Stream.filter(AsyncResult.isSuccess),
+    Stream.runForEach((result) => Effect.log(result.value.title)),
+  );
+```
+
+The stream runs until it's interrupted, or until a `Stream.take` or
+similar ends it. It also ends when the client is disposed.
 
 ## What's next
 

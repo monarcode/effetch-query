@@ -27,20 +27,21 @@ that explains it.
 
 Defining and fetching queries maps as follows:
 
-| TanStack Query                                                      | Effetch Query                                                                                                                                   |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `queryOptions({ queryKey, queryFn })`                               | [`api.query(endpoint)`](/docs/queries), or [`Query.make` / `Query.family({ key, run })`](/docs/queries/without-effetch)                         |
-| `query()`; `ensureQueryData`, `fetchQuery` (deprecated since 5.102) | [`Query.fetch`](/docs/cache#read-and-write-from-effect); outside Effect, `client.fetch`                                                         |
-| `prefetchQuery` (deprecated since 5.102)                            | [`Query.prefetch`](/docs/cache#read-and-write-from-effect); outside Effect, `client.prefetch`                                                   |
-| `staleTime`, `gcTime`                                               | [`staleTime`, `gcTime`](/docs/queries/freshness), as Effect durations such as `"30 seconds"`; `gcTime` is set per query, with no client default |
-| `refetchOnWindowFocus`                                              | [`refetchOnFocus`](/docs/queries/freshness#focus-and-reconnect)                                                                                 |
-| `retry: 3`                                                          | [`retry: Schedule`](/docs/queries/options) (default none)                                                                                       |
-| `placeholderData` from the cache                                    | [`placeholder`](/docs/queries/placeholders) on `api.query`, `Query.make` / `Query.family`                                                       |
-| `useInfiniteQuery`, `fetchNextPage`                                 | [`api.infiniteQuery`](/docs/queries/infinite), `useInfiniteQuery`, `InfiniteQuery.fetchNextPage`                                                |
-| `useInfiniteQuery`'s fields, `useSuspenseInfiniteQuery`'s           | [`useInfiniteQueryState`, `useSuspenseInfiniteQueryState`](/docs/react/as-object#read-pages): the fields with the page controls                 |
-| `getNextPageParam`, `getPreviousPageParam`                          | [`nextPageParam`, `previousPageParam`](/docs/queries/infinite) (return `undefined` / `null` for none)                                           |
-| `experimental_streamedQuery`                                        | [`Query.stream`, `Query.streamFamily`](/docs/queries/streams); `api.query` of an SSE or NDJSON endpoint                                         |
-| `setQueryData` from a WebSocket's messages                          | [`live`](/docs/queries/pushes) on `api.query`, `Query.make` / `Query.family`                                                                    |
+| TanStack Query                                                      | Effetch Query                                                                                                                                             |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `queryOptions({ queryKey, queryFn })`                               | [`api.query(endpoint)`](/docs/queries), or [`Query.make` / `Query.family({ key, run })`](/docs/queries/without-effetch)                                   |
+| `query()`; `ensureQueryData`, `fetchQuery` (deprecated since 5.102) | [`Query.fetch`](/docs/cache#read-and-write-from-effect); outside Effect, `client.fetch`                                                                   |
+| `prefetchQuery` (deprecated since 5.102)                            | [`Query.prefetch`](/docs/cache#read-and-write-from-effect); outside Effect, `client.prefetch`                                                             |
+| `new QueryObserver(client, options).subscribe(listener)`            | [`Query.results`](/docs/cache#keep-a-query-in-use), a `Stream` of the query's results; [`Query.mount`](/docs/cache#keep-a-query-in-use) to keep it in use |
+| `staleTime`, `gcTime`                                               | [`staleTime`, `gcTime`](/docs/queries/freshness), as Effect durations such as `"30 seconds"`; `gcTime` is set per query, with no client default           |
+| `refetchOnWindowFocus`                                              | [`refetchOnFocus`](/docs/queries/freshness#focus-and-reconnect)                                                                                           |
+| `retry: 3`                                                          | [`retry: Schedule`](/docs/queries/options) (default none)                                                                                                 |
+| `placeholderData` from the cache                                    | [`placeholder`](/docs/queries/placeholders) on `api.query`, `Query.make` / `Query.family`                                                                 |
+| `useInfiniteQuery`, `fetchNextPage`                                 | [`api.infiniteQuery`](/docs/queries/infinite), `useInfiniteQuery`, `InfiniteQuery.fetchNextPage`                                                          |
+| `useInfiniteQuery`'s fields, `useSuspenseInfiniteQuery`'s           | [`useInfiniteQueryState`, `useSuspenseInfiniteQueryState`](/docs/react/as-object#read-pages): the fields with the page controls                           |
+| `getNextPageParam`, `getPreviousPageParam`                          | [`nextPageParam`, `previousPageParam`](/docs/queries/infinite) (return `undefined` / `null` for none)                                                     |
+| `experimental_streamedQuery`                                        | [`Query.stream`, `Query.streamFamily`](/docs/queries/streams); `api.query` of an SSE or NDJSON endpoint                                                   |
+| `setQueryData` from a WebSocket's messages                          | [`live`](/docs/queries/pushes) on `api.query`, `Query.make` / `Query.family`                                                                              |
 
 ## React
 

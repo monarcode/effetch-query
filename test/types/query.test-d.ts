@@ -4,6 +4,8 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Schedule from "effect/Schedule";
+import type * as Scope from "effect/Scope";
+import type * as Stream from "effect/Stream";
 
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -234,6 +236,19 @@ describe("the cache API", () => {
 		>();
 		// @ts-expect-error the value must be the query's
 		expectTypeOf(Query.set(todo(1), { title: "" }));
+	});
+
+	it("mount needs a scope, and results streams the query's results", () => {
+		expectTypeOf(Query.mount(todo(1))).toEqualTypeOf<
+			Effect.Effect<void, never, QueryClient.QueryClient | Scope.Scope>
+		>();
+		expectTypeOf(Query.results(todo(1))).toEqualTypeOf<
+			Stream.Stream<
+				AsyncResult.AsyncResult<{ id: number }, NotFound>,
+				never,
+				QueryClient.QueryClient
+			>
+		>();
 	});
 
 	it("targets a query, a family or a key", () => {

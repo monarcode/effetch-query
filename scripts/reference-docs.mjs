@@ -133,6 +133,8 @@ const PAGES = [
 			refetch: "Use the cache from Effect",
 			reset: "Use the cache from Effect",
 			clear: "Use the cache from Effect",
+			mount: "Use the cache from Effect",
+			results: "Use the cache from Effect",
 			Target: "Targets",
 			group: "Targets",
 			Group: "Targets",

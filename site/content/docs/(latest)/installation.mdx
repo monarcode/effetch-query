@@ -25,7 +25,7 @@ command:
 pnpm add @monarcode/effetch-query @monarcode/effetch effect
 ```
 
-If you use Effetch, you need `0.1.0` or later in 0.1. You import it
+If you use Effetch, you need `0.1.1` or later in 0.1. You import it
 as `import { Fetch } from "@monarcode/effetch"`. Effetch is optional: to
 use any Effect instead, see
 [Queries from any Effect](/docs/queries/without-effetch).
@@ -87,14 +87,17 @@ for 0.1.0:
   options, hook results and error `_tag`s;
 - so do the TypeScript versions and runtimes it supports.
 
+A 0.1.x update can raise the oldest Effetch 0.1.x it needs, to use what
+an Effetch update adds. Effetch's own 0.1.x updates don't break code
+written for its 0.1.0 either.
+
 Breaking changes wait for 0.2.0. The one exception follows Effect, which
 marks `effect/reactivity` unstable. Effetch Query is built on it, so when
 an Effect 4.x release changes it, a 0.1.x update can raise the oldest
 `effect` and `@effect/atom-react` it needs. The types that come from
 those modules, such as `AsyncResult` in `useQuery`'s result and the
 `AtomRegistry` of `client.registry`, change as Effect changes them. The
-[release notes](https://github.com/monarcode/effetch-query/blob/main/CHANGELOG.md)
-say when an update does either.
+[changelog](/docs/changelog) says when an update does either.
 
 ## What's next
 

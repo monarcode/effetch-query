@@ -871,6 +871,121 @@ describe("hydration", () => {
 		expect(error).toMatchObject({ url: "/todos/1", cause: undefined });
 	});
 
+	describe("with redact", () => {
+		const redacted = fromClient(TestApi, {
+			defaultError: ApiError,
+			redact: true,
+		});
+		const gone = () =>
+			Response.json(
+				{ message: "gone", trace: "db-7 timeout" },
+				{ status: 410 },
+			);
+
+		it("sends an HttpError's path and declared body, not its host or text", async () => {
+			const query = redacted.query(getTodo)({ params: { id: 1 } });
+			const { sent, browser } = await sendFailure(gone, query);
+
+			const json = JSON.stringify(sent);
+			expect(json).not.toContain("api.test");
+			expect(json).not.toContain("db-7");
+			const error = Option.getOrUndefined(shownError(browser, query));
+			expect(error).toBeInstanceOf(Fetch.HttpError);
+			expect(error).toMatchObject({
+				status: 410,
+				url: "/todos/1",
+				body: { message: "gone" },
+				text: JSON.stringify({ message: "gone" }),
+			});
+		});
+
+		it("sends a DecodeError without quoting the response", async () => {
+			const query = redacted.query(getTodo)({ params: { id: 1 } });
+			const { sent, browser } = await sendFailure(
+				() => Response.json({ id: "one", title: "private title" }),
+				query,
+			);
+
+			const json = JSON.stringify(sent);
+			expect(json).not.toContain("private title");
+			expect(json).not.toContain("api.test");
+			const error = Option.getOrUndefined(shownError(browser, query));
+			expect(error).toBeInstanceOf(Fetch.DecodeError);
+			expect(error).toMatchObject({ status: 200, url: "/todos/1" });
+		});
+
+		it("sends no body without an error schema", async () => {
+			const query = fromClient(TestApi, {
+				redact: true,
+			}).query(getTodo)({ params: { id: 1 } });
+			const { sent, browser } = await sendFailure(gone, query);
+
+			expect(JSON.stringify(sent)).not.toContain("gone");
+			const error = Option.getOrUndefined(shownError(browser, query));
+			expect(error).toBeInstanceOf(Fetch.HttpError);
+			expect(error).toMatchObject({
+				status: 410,
+				body: undefined,
+				text: "",
+			});
+		});
+
+		it("sends a NetworkError's path", () => {
+			const { hydration } = internals(
+				redacted.query(getTodo)({ params: { id: 1 } }),
+			);
+			const { codec } = hydration as QueryHydration<unknown, unknown>;
+			const failed = AsyncResult.failure(
+				Cause.fail(
+					new Fetch.NetworkError({
+						method: "GET",
+						url: "https://api.test/todos/1",
+						cause: new TypeError("Failed to fetch"),
+					}),
+				),
+			);
+
+			const decoded = codec.decode(
+				JSON.parse(JSON.stringify(codec.encode(failed))),
+			);
+
+			const error =
+				AsyncResult.isFailure(decoded) &&
+				Option.getOrUndefined(Cause.findErrorOption(decoded.cause));
+			expect(error).toBeInstanceOf(Fetch.NetworkError);
+			expect(error).toMatchObject({ url: "/todos/1" });
+		});
+
+		it("applies to infinite queries", async () => {
+			const listNumbers = Fetch.endpoint("GET /numbers", {
+				output: Schema.Struct({ items: Schema.Array(Schema.Finite) }),
+			});
+			const pages = redacted.infiniteQuery(listNumbers, {
+				pageParam: "skip",
+				initialPageParam: 0,
+				nextPageParam: () => undefined,
+			})();
+			const { sent, browser } = await sendFailure(gone, pages);
+
+			expect(JSON.stringify(sent)).not.toContain("api.test");
+			const error = Option.getOrUndefined(shownError(browser, pages));
+			expect(error).toMatchObject({
+				status: 410,
+				url: "/numbers",
+				body: { message: "gone" },
+			});
+		});
+
+		it("is off by default", async () => {
+			const query = todo({ params: { id: 1 } });
+			const { sent } = await sendFailure(gone, query);
+
+			const json = JSON.stringify(sent);
+			expect(json).toContain("https://api.test/todos/1");
+			expect(json).toContain("db-7");
+		});
+	});
+
 	it("leaves out a query that failed with a plugin's error", async () => {
 		const server = await serve();
 		const denied = api.query(getTodo, { headers: { "x-deny": "1" } });

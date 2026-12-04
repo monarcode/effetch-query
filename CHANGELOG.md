@@ -2,6 +2,62 @@
 
 All notable changes to `@monarcode/effetch-query`, newest first.
 
+## 0.1.1
+
+Adds `Query.mount` and `Query.results`, to use a query from Effect code
+as a component does, and one option to `./effetch`'s `fromClient`, which
+uses Effetch 0.1.1's `redact`. Code written for 0.1.0 works as before,
+but `./effetch` now needs `@monarcode/effetch` 0.1.1 or later in 0.1. The
+changes since 0.1.0:
+
+### Added
+
+- `Query.mount(query)` keeps a query in use until the scope closes, as a
+  mounted component does, for a server, a worker or a test: it fetches as
+  its options say (`refetchOnMount`, `refetchInterval`, its stream,
+  `live`), `Query.invalidate` and `Query.refetch` refetch it, and it
+  isn't collected after `gcTime`. `Query.results(query)` is a `Stream` of
+  the query's result, then each change, as `useQuery` returns them, and
+  keeps the query in use while it runs. A failure doesn't end it, and it
+  ends when the client is disposed. They replace Effect's unstable
+  `AtomRegistry.mount` and `AtomRegistry.toStreamResult` on
+  `client.registry`. See
+  [Keep a query in use](https://effetch-query.monarcode.dev/docs/cache#keep-a-query-in-use).
+- `fromClient(client, { redact: true })` sends less with its queries'
+  errors when `QueryClient.dehydrate` sends failures
+  (`failures: "include"`), so a server-rendered page's HTML doesn't carry
+  your backend's address or its raw responses. Each URL goes as its path,
+  an `HttpError` sends its body as its error schema encodes it in place
+  of the response text (a struct or a class sends only the fields it
+  declares), and a `DecodeError`'s message doesn't quote the response.
+  The server still has the whole error, so a component that shows one
+  should render its `_tag`, `method` and `status`, and its `body` when
+  the endpoint or the client has an error schema, not its `url`,
+  `message` or `text`, which differ after hydration. Without
+  `redact`, errors go as in 0.1.0. See
+  [Send less with `redact`](https://effetch-query.monarcode.dev/docs/server-rendering/whats-sent#send-less-with-redact).
+
+### Changed
+
+- Editors show an Effetch query's or mutation's errors by name. Hovering
+  `todo`, `todo({ params })`, `useQuery`'s result or `Query.fetch` shows
+  `Fetch.NetworkError | Fetch.DecodeError | Fetch.HttpError.With<{ … }>`,
+  with the endpoint's and the client's status errors and plugins' errors,
+  in place of `EndpointQueryCallError<…>` or `Fetch.CallError<…>` and the
+  schemas they're made from. The types are the same as before.
+- `./effetch` needs `@monarcode/effetch` 0.1.1 or later in 0.1 (it was
+  0.1.0), since Effetch 0.1.0 ignores `redact`. The
+  [Versioning](https://effetch-query.monarcode.dev/docs/installation#versioning)
+  policy now says a 0.1.x update can raise the oldest Effetch 0.1.x it
+  needs.
+- Tested with Effect 4.2.0. It still works with Effect 4.1.0 or later.
+
+### Documentation
+
+- The docs site has a
+  [Changelog](https://effetch-query.monarcode.dev/docs/changelog) page,
+  made from this file, and the Versioning section links to it.
+
 ## 0.1.0
 
 The first stable release. From here, an update within 0.1.x doesn't break
@@ -219,11 +275,9 @@ both together. Effetch Query's own API is unchanged.
   `fromClient` with it. Upgrade both together. In your own code, change
   each import:
 
-  ```ts
-  // Before
-  import * as Fetch from "@monarcode/effetch";
-  // After
-  import { Fetch } from "@monarcode/effetch";
+  ```diff
+  - import * as Fetch from "@monarcode/effetch";
+  + import { Fetch } from "@monarcode/effetch";
   ```
 
   `pnpm exec effetch-migrate` (or `npx -p @monarcode/effetch

@@ -263,6 +263,18 @@ declare function invalidate(
 
 Marks the matching queries stale. Those in use (as [`refetch`](#refetch) defines it) refetch at once; the others refetch the next time they're used. Completes without waiting for the refetches.
 
+### Query.mount [#mount]
+
+```ts signature
+declare function mount<A, E>(
+  query: Query<A, E>,
+): Effect.Effect<void, never, QueryClient.QueryClient | Scope.Scope>;
+```
+
+Keeps a query in use until the scope closes, as a mounted component does, for code outside a framework: a server, a worker, a test. It fetches as it starts unless its value is fresh, and refetches a failure (`refetchOnMount`, `retryOnMount`). While it's in use, it fetches as its options say (`refetchInterval`, a stream query's stream, `live` pushes), [`invalidate`](#invalidate) and [`refetch`](#refetch) refetch it, and it isn't collected after `gcTime`.
+
+Completes at once, without waiting for a fetch: to get the value, [`fetch`](#fetch) it after mounting. A [`fetch`](#fetch) before mounting leaves a value that's stale at once with the default `staleTime`, so mounting fetches it again. Mounting a query twice keeps it in use until both scopes close. Does nothing on a disposed client.
+
 ### Query.prefetch [#prefetch]
 
 ```ts signature
@@ -294,6 +306,18 @@ declare function reset(
 ```
 
 Puts the matching queries back to `Initial`, dropping their values and any written with [`set`](#set). Those in use (as [`refetch`](#refetch) defines it) fetch again at once, and a fetch in progress is replaced; the others fetch the next time they're used. Completes without waiting for the fetches.
+
+### Query.results [#results]
+
+```ts signature
+declare function results<A, E>(
+  query: Query<A, E>,
+): Stream.Stream<AsyncResult.AsyncResult<A, E>, never, QueryClient.QueryClient>;
+```
+
+A query's result, then each change to it, as a component reading it with `useQuery` sees them: `Initial` before its first fetch and after [`reset`](#reset) or [`clear`](#clear), then a success or a failure, with `waiting` set while a fetch is in progress. While the stream runs, the query is in use, as with [`mount`](#mount).
+
+A failure doesn't end the stream: the query retries and refetches as its options say, and the stream shows each result. Filter with `AsyncResult.isSuccess` to read values only. A query's `placeholder` shows as a success that's `waiting`, as it does in `useQuery`, so a reader that wants fetched values only also skips waiting results. The stream ends when the client is disposed, or at once on a disposed client; otherwise, it runs until it's interrupted, such as by `Stream.take`. Every result is buffered until it's read, with no limit, so a slow reader still sees each one; to keep only the latest, use `Stream.buffer` with `strategy: "sliding"`.
 
 ### Query.set [#set]
 

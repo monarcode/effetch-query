@@ -19,6 +19,7 @@
 		"frameworks",
 		"testing",
 		"---Resources---",
-		"reference"
+		"reference",
+		"changelog"
 	]
 }

@@ -4,7 +4,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
@@ -115,27 +115,22 @@ export const addTodo = Mutation.make({
 const reads = TodoStore.use((store) => store.reads);
 
 export const program = Effect.gen(function* () {
-	// `mount` and `toStreamResult` are Effect's own, and unstable: their
-	// names may change in a later Effect 4 release.
-	const { registry } = yield* QueryClient.QueryClient;
-
 	// The first fetch reads the store; the second is answered from the cache.
 	yield* Query.fetch(todos);
 	const listed = yield* Query.fetch(todos);
 	const readsCached = yield* reads;
 
 	// Mounted, as a component mounts it, the count's stream runs and pushes.
-	yield* AtomRegistry.mount(registry, todoCount);
+	yield* Query.mount(todoCount);
 	const countBefore = yield* Query.fetch(todoCount);
 
 	const created = yield* Mutation.run(addTodo, "Ship it");
 	const opened = yield* Query.get(todo(created.id));
 
 	// The store pushed the new count; nothing refetched it.
-	const countAfter = yield* AtomRegistry.toStreamResult(
-		registry,
-		todoCount,
-	).pipe(
+	const countAfter = yield* Query.results(todoCount).pipe(
+		Stream.filter(AsyncResult.isSuccess),
+		Stream.map((result) => result.value),
 		Stream.filter((count) => count !== countBefore),
 		Stream.runHead,
 		Effect.flatMap(Effect.fromOption),
@@ -156,7 +151,7 @@ export const program = Effect.gen(function* () {
 
 	// `refetch` refetches the matches in use, and waits for them: mounted,
 	// the list is read again, and the count's stream starts over.
-	yield* AtomRegistry.mount(registry, todos);
+	yield* Query.mount(todos);
 	yield* Query.refetch(listScreen);
 	const readsAfterRefetch = yield* reads;
 	const countSubscriptions = yield* TodoStore.use(

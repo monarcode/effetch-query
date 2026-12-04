@@ -60,7 +60,7 @@ pnpm add @effect/atom-react react
 ```
 
 Effetch Query needs `effect` 4.1 or later. With Effetch, it needs Effetch
-0.1.0 or later in 0.1. It runs in browsers, React Native (Hermes), Node
+0.1.1 or later in 0.1. It runs in browsers, React Native (Hermes), Node
 20+, Bun and Deno, and its types need TypeScript 5.7 or later. See
 [Installation](https://effetch-query.monarcode.dev/docs/installation) for
 the entry points.
