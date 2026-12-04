@@ -739,6 +739,10 @@ export interface EndpointInfiniteQuery<
 	readonly error: Fetch.AnySchema | undefined;
 }
 
+// Each error type below is wrapped in `Exclude<…, never>`, which changes
+// nothing but makes an editor show the errors themselves
+// (`Fetch.NetworkError | Fetch.HttpError.With<…>`) rather than the alias
+// and the schemas it's made from.
 /**
  * Queries and mutations for one Effetch client, made by {@link fromClient}.
  *
@@ -850,7 +854,10 @@ export interface Endpoints<
 		options?: EndpointQueryOptionsFor<
 			R,
 			St,
-			EndpointQueryCallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE, St>,
+			Exclude<
+				EndpointQueryCallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE, St>,
+				never
+			>,
 			Ps,
 			EndpointQueryValue<O, St>,
 			QS
@@ -858,7 +865,10 @@ export interface Endpoints<
 	) => EndpointQuery<
 		R,
 		EndpointQueryValue<O, St>,
-		EndpointQueryCallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE, St>,
+		Exclude<
+			EndpointQueryCallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE, St>,
+			never
+		>,
 		QS
 	>;
 	/**
@@ -923,7 +933,10 @@ export interface Endpoints<
 		endpoint: Fetch.UnboundEndpoint<R, O, Own, I, OwnSE, undefined, QS>,
 		options: EndpointInfiniteQueryOptions<
 			Fetch.Success<O>,
-			Fetch.CallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE>,
+			Exclude<
+				Fetch.CallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE>,
+				never
+			>,
 			P,
 			Ps,
 			QS
@@ -931,7 +944,7 @@ export interface Endpoints<
 	) => EndpointInfiniteQuery<
 		R,
 		Fetch.Success<O>,
-		Fetch.CallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE>,
+		Exclude<Fetch.CallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE>, never>,
 		P,
 		QS
 	>;
@@ -996,13 +1009,16 @@ export interface Endpoints<
 		options?: EndpointMutationOptions<
 			EndpointVariables<R, I, Ps, QS>,
 			Fetch.Success<O>,
-			Fetch.CallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE>,
+			Exclude<
+				Fetch.CallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE>,
+				never
+			>,
 			Ps
 		>,
 	) => Mutation.Mutation<
 		EndpointVariables<R, I, Ps, QS>,
 		Fetch.Success<O>,
-		Fetch.CallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE>
+		Exclude<Fetch.CallError<O, ErrorSchema<Own, EB>, Ps, OwnSE | SE>, never>
 	>;
 }
 

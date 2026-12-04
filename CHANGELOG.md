@@ -39,6 +39,12 @@ changes since 0.1.0:
 
 ### Changed
 
+- Editors show an Effetch query's or mutation's errors by name. Hovering
+  `todo`, `todo({ params })`, `useQuery`'s result or `Query.fetch` shows
+  `Fetch.NetworkError | Fetch.DecodeError | Fetch.HttpError.With<{ … }>`,
+  with the endpoint's and the client's status errors and plugins' errors,
+  in place of `EndpointQueryCallError<…>` or `Fetch.CallError<…>` and the
+  schemas they're made from. The types are the same as before.
 - `./effetch` needs `@monarcode/effetch` 0.1.1 or later in 0.1 (it was
   0.1.0), since Effetch 0.1.0 ignores `redact`. The
   [Versioning](https://effetch-query.monarcode.dev/docs/installation#versioning)
