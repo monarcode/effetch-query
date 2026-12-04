@@ -4,13 +4,25 @@ All notable changes to `@monarcode/effetch-query`, newest first.
 
 ## 0.1.1
 
-Adds one option to `./effetch`'s `fromClient`, which uses Effetch 0.1.1's
-`redact`. Code written for 0.1.0 works as before, but `./effetch` now
-needs `@monarcode/effetch` 0.1.1 or later in 0.1. The changes since
-0.1.0:
+Adds `Query.mount` and `Query.results`, to use a query from Effect code
+as a component does, and one option to `./effetch`'s `fromClient`, which
+uses Effetch 0.1.1's `redact`. Code written for 0.1.0 works as before,
+but `./effetch` now needs `@monarcode/effetch` 0.1.1 or later in 0.1. The
+changes since 0.1.0:
 
 ### Added
 
+- `Query.mount(query)` keeps a query in use until the scope closes, as a
+  mounted component does, for a server, a worker or a test: it fetches as
+  its options say (`refetchOnMount`, `refetchInterval`, its stream,
+  `live`), `Query.invalidate` and `Query.refetch` refetch it, and it
+  isn't collected after `gcTime`. `Query.results(query)` is a `Stream` of
+  the query's result, then each change, as `useQuery` returns them, and
+  keeps the query in use while it runs. A failure doesn't end it, and it
+  ends when the client is disposed. They replace Effect's unstable
+  `AtomRegistry.mount` and `AtomRegistry.toStreamResult` on
+  `client.registry`. See
+  [Keep a query in use](https://effetch-query.monarcode.dev/docs/cache#keep-a-query-in-use).
 - `fromClient(client, { redact: true })` sends less with its queries'
   errors when `QueryClient.dehydrate` sends failures
   (`failures: "include"`), so a server-rendered page's HTML doesn't carry

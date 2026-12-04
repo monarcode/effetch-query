@@ -7,7 +7,7 @@ import type * as Reactivity from "effect/reactivity/Reactivity";
 import type * as Schedule from "effect/Schedule";
 import type * as EffectSchema from "effect/Schema";
 import type * as Scope from "effect/Scope";
-import type * as Stream from "effect/Stream";
+import * as Stream from "effect/Stream";
 
 import * as cache from "./internal/cache.js";
 import { makeCodec } from "./internal/hydration.js";
@@ -15,6 +15,7 @@ import { type GroupTypeId, makeGroup } from "./internal/keyIndex.js";
 import * as optimistic from "./internal/optimistic.js";
 import * as internal from "./internal/queryAtom.js";
 import * as targets from "./internal/targets.js";
+import * as watch from "./internal/watch.js";
 import { KeyHoldsTargetError } from "./KeyHoldsTargetError.js";
 import * as QueryClient from "./QueryClient.js";
 
@@ -916,6 +917,102 @@ export const get = <A, E>(
 	query: Query<A, E>,
 ): Effect.Effect<Option.Option<A>, never, QueryClient.QueryClient> =>
 	QueryClient.QueryClient.useSync((client) => QueryClient.get(client, query));
+
+/**
+ * Keeps a query in use until the scope closes, as a mounted component
+ * does, for code outside a framework: a server, a worker, a test. It
+ * fetches as it starts unless its value is fresh, and refetches a failure
+ * (`refetchOnMount`, `retryOnMount`). While it's in use, it fetches as its
+ * options say (`refetchInterval`, a stream query's stream, `live` pushes),
+ * {@link invalidate} and {@link refetch} refetch it, and it isn't
+ * collected after `gcTime`.
+ *
+ * Completes at once, without waiting for a fetch: to get the value,
+ * {@link fetch} it after mounting. A {@link fetch} before mounting leaves
+ * a value that's stale at once with the default `staleTime`, so mounting
+ * fetches it again. Mounting a query twice keeps it in use until both
+ * scopes close. Does nothing on a disposed client.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ *
+ * import { Query } from "@monarcode/effetch-query";
+ *
+ * declare const loadRates: Effect.Effect<ReadonlyMap<string, number>>;
+ *
+ * const rates = Query.make({
+ *   key: ["rates"],
+ *   run: loadRates,
+ *   refetchInterval: "1 minute",
+ * });
+ *
+ * // Polls the rates every minute until the program is interrupted.
+ * export const keepRatesFresh = Effect.scoped(
+ *   Effect.andThen(Query.mount(rates), Effect.never),
+ * );
+ * ```
+ *
+ * @see {@link results} to read each new result as well
+ *
+ * @since 0.1.1
+ */
+export const mount = <A, E>(
+	query: Query<A, E>,
+): Effect.Effect<void, never, QueryClient.QueryClient | Scope.Scope> =>
+	QueryClient.QueryClient.use(({ registry }) => watch.mount(registry, query));
+
+/**
+ * A query's result, then each change to it, as a component reading it
+ * with `useQuery` sees them: `Initial` before its first fetch and after
+ * {@link reset} or {@link clear}, then a success or a failure, with
+ * `waiting` set while a fetch is in progress. While the stream runs, the
+ * query is in use, as with {@link mount}.
+ *
+ * A failure doesn't end the stream: the query retries and refetches as
+ * its options say, and the stream shows each result. Filter with
+ * `AsyncResult.isSuccess` to read values only. A query's `placeholder`
+ * shows as a success that's `waiting`, as it does in `useQuery`, so a
+ * reader that wants fetched values only also skips waiting results. The
+ * stream ends when the client is disposed, or at once on a disposed
+ * client; otherwise, it runs until it's interrupted, such as by
+ * `Stream.take`. Every result is buffered until it's read, with no limit,
+ * so a slow reader still sees each one; to keep only the latest, use
+ * `Stream.buffer` with `strategy: "sliding"`.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import * as AsyncResult from "effect/reactivity/AsyncResult";
+ * import * as Stream from "effect/Stream";
+ *
+ * import { Query } from "@monarcode/effetch-query";
+ *
+ * declare const ticks: Stream.Stream<number>;
+ *
+ * const price = Query.stream({ key: ["price"], run: ticks });
+ *
+ * // Logs each price as it arrives.
+ * export const logPrices = Query.results(price).pipe(
+ *   Stream.filter(AsyncResult.isSuccess),
+ *   Stream.runForEach((result) => Effect.log(result.value)),
+ * );
+ * ```
+ *
+ * @since 0.1.1
+ */
+export const results = <A, E>(
+	query: Query<A, E>,
+): Stream.Stream<
+	AsyncResult.AsyncResult<A, E>,
+	never,
+	QueryClient.QueryClient
+> =>
+	Stream.unwrap(
+		QueryClient.QueryClient.useSync(({ registry }) =>
+			watch.results(registry, query),
+		),
+	);
 
 /**
  * Writes a query's value. It's shown until a fetch settles after the write,
