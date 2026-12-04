@@ -15,7 +15,7 @@ import { Stage } from "./stage";
 const INSTALL = "pnpm add @monarcode/effetch-query @monarcode/effetch";
 
 /** The hero's title, a line each, which the home page's image sets too. */
-export const HEADLINE = ["Cached queries,", "made of Effect."] as const;
+export const HEADLINE = ["Cache any Effect,", "keep every type."] as const;
 
 const PLATFORMS = [
 	{ name: "React", note: "useQuery and useMutation", page: "react" },
